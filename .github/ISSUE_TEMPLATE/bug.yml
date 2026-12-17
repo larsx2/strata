@@ -1,0 +1,27 @@
+name: Report a bug
+description: Show how to reproduce unexpected behavior in Strata.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** For security or privacy concerns, follow `SECURITY.md` instead.
+        Keep client files, identifying screenshots, credentials, private prompts and provider output out of this issue.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use the bundled house or a synthetic example. Include object IDs if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect, and what happened instead?
+      description: For an incorrect count or measurement, tell us how you checked it.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the Strata revision, browser, operating system and IFC version if known.

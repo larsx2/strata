@@ -1,0 +1,224 @@
+.commands {
+  width: min(540px, 100% - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 18px 64px #06060a85;
+  overflow-wrap: anywhere;
+}
+.commands[open] {
+  display: flex;
+  flex-direction: column;
+}
+.commands::backdrop {
+  background: #050509a8;
+}
+.commands[data-mode="palette"] {
+  height: 472px;
+}
+.commands[data-mode="help"] {
+  width: min(720px, 100% - 24px);
+}
+.commands-bar,
+.commands-footer,
+.commands-footer span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.commands-bar {
+  padding: 10px 12px 10px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.commands-bar > svg {
+  color: var(--accent);
+  width: 20px;
+  height: 20px;
+}
+.commands-bar button {
+  margin-left: auto;
+  padding: 10px;
+  color: var(--muted);
+}
+.commands-bar h2 {
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+.commands-bar input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  padding: 8px 4px;
+  font-size: 16px;
+}
+.commands-bar input::placeholder {
+  color: var(--muted);
+}
+.commands-bar:has(input:focus-visible) {
+  border-color: var(--accent);
+}
+.commands-bar input:focus-visible {
+  outline: none;
+}
+.commands-list,
+.commands-reference {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.commands-list {
+  padding: 0 8px 8px;
+  flex: 1;
+}
+.commands-list:empty,
+.commands [role="status"]:empty {
+  display: none;
+}
+.commands [role="status"] {
+  margin: auto;
+  color: var(--muted);
+  text-align: center;
+}
+.commands-group,
+.commands-reference h3 {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  margin: 14px 12px 5px;
+}
+.commands [role="option"] {
+  min-height: 39px;
+  padding: 7px 12px;
+  width: 100%;
+  text-align: left;
+  font-weight: 450;
+  gap: 12px;
+  background: transparent;
+}
+.commands [role="option"] svg {
+  color: var(--muted);
+}
+.commands [role="option"][aria-description] {
+  opacity: 1;
+  color: var(--muted);
+}
+.commands small {
+  display: block;
+  font-size: 12px;
+}
+.commands [aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  font-weight: 550;
+}
+.commands [aria-selected="true"] :is(svg, kbd) {
+  color: var(--accent);
+}
+.commands kbd {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 23px;
+  padding: 1px 5px;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--raised);
+  color: #c4ccda;
+  font:
+    500 12px/18px "Geist Mono Variable",
+    monospace;
+}
+.commands-list kbd,
+.commands-footer button {
+  margin-left: auto;
+}
+.commands-footer {
+  padding: 5px 8px 5px 18px;
+  gap: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.commands-footer span,
+.commands-footer button {
+  gap: 6px;
+}
+.commands-footer kbd + kbd {
+  margin-left: -3px;
+}
+.commands-footer svg {
+  width: 13px;
+  height: 16px;
+}
+.commands-reference {
+  padding: 20px;
+}
+.commands-reference > div {
+  columns: 2 275px;
+  column-gap: 36px;
+}
+.commands-reference section {
+  break-inside: avoid;
+  padding-bottom: 18px;
+}
+.commands-reference h3 {
+  margin: 0 0 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 13px;
+}
+.commands-reference dl {
+  grid-template-columns: 1fr auto;
+  gap: 7px 10px;
+  align-items: center;
+  margin: 0;
+  font-size: 13px;
+}
+.commands-reference dl > div {
+  display: contents;
+}
+.commands-reference dt {
+  color: inherit;
+}
+.commands-reference dd {
+  color: var(--muted);
+}
+@media (pointer: coarse) {
+  .commands button {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+  .commands [role="option"] {
+    min-height: 44px;
+    justify-content: start;
+  }
+}
+@media (max-width: 420px) {
+  .commands-bar,
+  .commands-footer {
+    padding-inline: 12px 6px;
+  }
+  .commands-footer span:first-child {
+    display: none;
+  }
+  .commands-reference {
+    padding: 16px;
+  }
+}
+@media (forced-colors: active) {
+  .commands [aria-selected="true"],
+  .commands-bar input:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

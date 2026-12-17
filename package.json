@@ -1,0 +1,34 @@
+{
+  "name": "strata",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --bun vp dev",
+    "build": "bun --bun vp build",
+    "test:browser": "bun run build && playwright test",
+    "check": "bun --bun vp check --deny-warnings",
+    "fmt": "bun --bun vp fmt",
+    "test": "bun --bun vp test run"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "effect": "4.2.1",
+    "lucide-react": "1.93.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "web-ifc": "0.0.81"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vite-plus": "1.6.0"
+  },
+  "packageManager": "bun@1.4.0"
+}

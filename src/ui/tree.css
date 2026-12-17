@@ -1,0 +1,117 @@
+.model-tree {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 190px;
+  gap: 3px;
+  font-size: 13px;
+}
+.tree-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted);
+}
+.tree-tools button {
+  padding: 8px;
+}
+.tree-tools button:hover,
+.tree-toggle:hover {
+  color: var(--accent);
+}
+.tree-tools span {
+  margin-right: auto;
+  padding-left: 6px;
+  font-size: 12px;
+}
+.tree-item[data-match="false"]:not([aria-pressed="true"]) {
+  color: var(--muted);
+  font-weight: 400;
+}
+.tree-item small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+.tree-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overflow-anchor: none;
+  max-height: 100dvh;
+}
+.tree-scroll ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.tree-scroll li {
+  display: grid;
+  align-items: center;
+}
+/* Every 16px indent carries the guide through the center of its parent chevron. */
+.tree-scroll li::before {
+  content: "";
+  align-self: stretch;
+  background: linear-gradient(to right, transparent 12px, var(--line) 12px 13px, transparent 13px) 0
+    0 / 16px 100%;
+}
+.tree-scroll button {
+  height: calc(100% - 2px);
+  min-width: 0;
+  padding: 0;
+  gap: 8px;
+}
+.tree-scroll svg {
+  width: 16px;
+  height: 16px;
+}
+.tree-toggle {
+  justify-content: center;
+  color: var(--muted);
+}
+.tree-scroll [aria-expanded="true"] > svg:first-child {
+  transform: rotate(90deg);
+}
+.tree-scroll .tree-item {
+  grid-column: 3;
+  padding-inline: 5px 8px;
+  font-weight: 450;
+  white-space: nowrap;
+}
+.tree-toggle + .tree-item {
+  font-weight: 550;
+}
+.tree-item span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.tree-item code {
+  margin-left: auto;
+}
+.tree-item svg,
+.tree-unassigned svg:last-of-type {
+  color: #95c2df;
+}
+.tree-item[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  font-weight: 550;
+}
+.tree-item[aria-pressed="true"] :is(svg, code) {
+  color: inherit;
+}
+.tree-scroll .tree-unassigned {
+  grid-column: 2 / -1;
+  padding-left: 4px;
+}
+.tree-unassigned svg:first-child {
+  margin-right: 1px;
+  color: var(--muted);
+}
+@media (max-width: 780px) {
+  .tree-scroll {
+    max-height: 40dvh;
+  }
+}

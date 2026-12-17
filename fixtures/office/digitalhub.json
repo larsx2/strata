@@ -1,0 +1,61 @@
+{
+  "file": "DigitalHub_FM-ARC_v2.ifc",
+  "sha256": "19d7d02d53c2b88e86890ee236297b12bbb0f7748030cd32ff6a22762e9966bb",
+  "spaceCount": 64,
+  "quantity": "Qto_SpaceBaseQuantities.NetFloorArea",
+  "areaUnitId": 44,
+  "unit": "m²",
+  "minAreaExclusive": 20,
+  "nameContains": "Konferenzraum",
+  "unknownUseCount": 64,
+  "matches": [
+    {
+      "id": 6275,
+      "globalId": "3DbdJyICv8GP1HEYzu7Wji",
+      "name": "2-2",
+      "longName": "Konferenzraum 2",
+      "storeyId": 169,
+      "namePropertyId": 6319,
+      "setId": 6297,
+      "quantityId": 6292,
+      "area": 21.3165000000005
+    },
+    {
+      "id": 7658,
+      "globalId": "3DbdJyICv8GP1HEYzu7WjW",
+      "name": "2-3",
+      "longName": "Konferenzraum 1",
+      "storeyId": 169,
+      "namePropertyId": 7702,
+      "setId": 7680,
+      "quantityId": 7675,
+      "area": 21.8700000000005
+    },
+    {
+      "id": 8004,
+      "globalId": "3DbdJyICv8GP1HEYzu7WjT",
+      "name": "2-12",
+      "longName": "Konferenzraum 4",
+      "storeyId": 169,
+      "namePropertyId": 8048,
+      "setId": 8026,
+      "quantityId": 8021,
+      "area": 21.3165000000008
+    },
+    {
+      "id": 8119,
+      "globalId": "3DbdJyICv8GP1HEYzu7WjS",
+      "name": "2-11",
+      "longName": "Konferenzraum 3",
+      "storeyId": 169,
+      "namePropertyId": 8163,
+      "setId": 8141,
+      "quantityId": 8136,
+      "area": 21.8700000000007
+    }
+  ],
+  "groups": [{ "storeyId": 169, "count": 4, "area": 86.3730000000025 }],
+  "totalArea": 86.3730000000025,
+  "excludedByArea": [],
+  "omittedAreaIds": []
+}

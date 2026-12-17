@@ -1,0 +1,93 @@
+[tools]
+bun = "1.4.0"
+
+[tasks.setup]
+description = "Install locked dependencies"
+run = "bun install --frozen-lockfile"
+
+[tasks.fetch-models]
+description = "Cache 11 optional IFC4 models from IFC-Bench (325 MB)"
+run = "sh fixtures/ifc-bench/fetch.sh"
+
+[tasks.test-models]
+description = "Check class counts and inspect a sample object per IFC-Bench model in Chrome"
+depends = ["fetch-models"]
+run = "STRATA_IFC_BENCH=1 bun run test:browser screens/ifc-bench.pw.ts --workers=1"
+
+[tasks.test-reference]
+description = "Compare 14 pinned IFC4 exports with test-only IfcOpenShell (requires uv)"
+depends = ["fetch-models"]
+run = [
+  "sh fixtures/office/fetch.sh",
+  "uv run --no-project fixtures/reference/generate.py",
+  "STRATA_REFERENCE=1 bun run test src/model/reference.test.ts",
+]
+
+[tasks.eval]
+description = "Score offline commands including the hospital and residential examples"
+depends = ["fetch-models"]
+run = ["sh fixtures/office/fetch.sh", "STRATA_IFC_BENCH=1 sh evals/promptfoo.sh offline"]
+
+[tasks.eval-live]
+description = "Evaluate interactive Ask via ChatGPT (requires STRATA_ASK_CONSENT=1)"
+run = '''
+if [ "${STRATA_ASK_CONSENT:-}" != 1 ]; then
+  echo 'Live Ask sends a sample screenshot and two questions. Set STRATA_ASK_CONSENT=1 to authorize.' >&2
+  exit 2
+fi
+bun run test:browser --config evals/playwright.config.ts
+'''
+
+[tasks.eval-live-complex]
+description = "Evaluate Ask on four public IFC files with ChatGPT (up to six messages)"
+run = '''
+if [ "${STRATA_ASK_CONSENT:-}" != complex ]; then
+  echo 'Set STRATA_ASK_CONSENT=complex to authorize six questions, model summaries and one stair screenshot.' >&2
+  exit 2
+fi
+sh fixtures/office/fetch.sh
+sh fixtures/ifc-bench/fetch.sh
+bun run test:browser --config evals/playwright.config.ts
+'''
+
+[tasks.eval-agent]
+description = "Evaluate Investigate with ChatGPT on a separately authorized public batch"
+run = '''
+case "${STRATA_ASK_CONSENT:-}" in
+  pilot|extended|flagship) ;;
+  *) echo 'Choose STRATA_ASK_CONSENT=pilot (12), extended (72), or flagship (10) questions; each may send up to four requests.' >&2; exit 2 ;;
+esac
+sh fixtures/office/fetch.sh
+bun run test:browser --config evals/playwright.config.ts
+'''
+
+[tasks.baseline]
+description = "Record missing Chrome baselines for the sample and hospital models"
+depends = ["fetch-models"]
+run = "STRATA_BASELINE=1 bun run test:browser screens/baseline.pw.ts --workers=1 --update-snapshots=missing"
+
+[tasks.benchmark]
+description = "Compare local Chrome snapshots and record hospital timings"
+depends = ["fetch-models"]
+run = "STRATA_BASELINE=1 bun run test:browser screens/baseline.pw.ts --workers=1 --update-snapshots=none"
+
+[tasks.fmt]
+description = "Format with Oxfmt through Vite+"
+run = "bun run fmt"
+
+[tasks.check]
+description = "Check formatting, lint, types, the sample model and tests"
+run = ["bun run check", "mise run check-model", "bun run test --silent=passed-only"]
+
+[tasks.check-model]
+description = "Verify the original IFC sample before using the walkthrough"
+run = '''
+bun -e '
+  const file = "fixtures/models/Building-Architecture.ifc";
+  const digest = new Bun.CryptoHasher("sha256").update(await Bun.file(file).bytes()).digest("hex");
+  if (digest !== "8790a1e193e82b8e7e7f337ec2633cd40f2120590317a1443503a25b079e2e80") {
+    throw new Error(`${file} differs from the documented sample`);
+  }
+  console.log(`${file}: SHA-256 verified`);
+'
+'''

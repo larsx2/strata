@@ -1,0 +1,169 @@
+.strata-mark {
+  --depth: 5px;
+  display: inline-grid;
+  width: 23px;
+  height: 23px;
+  flex: none;
+  place-items: center;
+  transform-style: preserve-3d;
+  transform: rotateX(61deg) rotateZ(45deg);
+  color: var(--accent);
+}
+.strata-mark::before,
+.strata-mark span,
+.strata-mark::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 72%;
+  height: 72%;
+  border: 1.8px solid currentColor;
+  border-radius: 18%;
+  background: #103640;
+  transform: translateZ(var(--z, 0px));
+}
+.strata-mark::before {
+  --z: var(--depth);
+  background: #177389;
+}
+.strata-mark::after {
+  --z: calc(-1 * var(--depth));
+}
+.welcome .strata-mark {
+  width: 42px;
+  height: 42px;
+  --depth: 9px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --settle: cubic-bezier(0.22, 1, 0.36, 1);
+    --enter: 200ms var(--settle);
+    --feedback: 150ms var(--settle);
+    --glide: cubic-bezier(0.42, 0, 0.58, 1);
+    --working-cycle: 3.2s;
+  }
+  .model-loading [role="status"] {
+    animation: reveal-plan 220ms var(--settle) 140ms backwards;
+  }
+  @keyframes reveal-plan {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  .plan-top,
+  .plan-base {
+    animation: stack-floors 2.8s var(--glide) infinite;
+  }
+  .plan-top {
+    --stack-shift: 19px;
+  }
+  .plan-base {
+    --stack-shift: -19px;
+  }
+  @keyframes stack-floors {
+    45%,
+    55% {
+      transform: translateY(var(--stack-shift));
+    }
+  }
+  @keyframes assemble {
+    from {
+      transform: rotateX(54deg) rotateZ(28deg);
+    }
+  }
+  @keyframes explore {
+    from {
+      transform: rotateX(61deg) rotateZ(45deg);
+    }
+    50% {
+      transform: rotateX(44deg) rotateZ(135deg);
+    }
+    to {
+      transform: rotateX(61deg) rotateZ(225deg);
+    }
+  }
+  @keyframes spread-layer {
+    0%,
+    100% {
+      transform: translateZ(var(--z));
+    }
+    50% {
+      transform: translateZ(calc(var(--z) * 1.65));
+    }
+  }
+  header .strata-mark,
+  .welcome .strata-mark {
+    animation: assemble 400ms var(--settle);
+    transition: transform var(--enter);
+  }
+  .welcome .strata-mark:hover {
+    transform: rotateX(55deg) rotateZ(60deg);
+  }
+  .thinking .strata-mark {
+    --working-cycle: 2.4s;
+    animation: explore var(--working-cycle) var(--glide) infinite;
+  }
+  .thinking .strata-mark::before,
+  .thinking .strata-mark::after {
+    animation: spread-layer var(--working-cycle) var(--glide) infinite;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.65;
+      transform: translateY(3px);
+    }
+  }
+  .results,
+  .ask:not([hidden]),
+  .ask-context,
+  .attachment-tray,
+  .history article,
+  .thinking,
+  .chat-error,
+  .thread-list,
+  .commands[open],
+  .element-menu[open],
+  .share[open],
+  .attachment-preview[open] {
+    animation: appear var(--enter);
+  }
+  @keyframes open-inspector {
+    from {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+  }
+  .selection {
+    animation: open-inspector 320ms var(--settle);
+  }
+  .tree-toggle > svg,
+  .tree-unassigned > svg:first-child,
+  .rail button svg,
+  .prompts svg,
+  .mode svg,
+  .display-tools svg,
+  .composer-tools svg {
+    transition: transform var(--feedback);
+  }
+  .display-tools .lucide-layers {
+    overflow: visible;
+  }
+  .display-tools .lucide-layers path {
+    transition: transform 560ms var(--glide);
+  }
+  .display-tools [aria-pressed="true"] .lucide-layers path:first-child {
+    transform: translateY(-3px);
+  }
+  .display-tools [aria-pressed="true"] .lucide-layers path:last-child {
+    transform: translateY(3px);
+  }
+  .rail button span {
+    transition: opacity var(--feedback);
+  }
+  :is(.rail, .mode, .display-tools, .composer-tools, .prompts) button:enabled:hover svg {
+    transform: translateY(-1px);
+  }
+  :is(.rail, .mode, .display-tools, .composer-tools, .prompts) button:enabled:active svg {
+    transform: scale(0.96);
+  }
+}

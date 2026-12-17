@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <rect id="layer" x="-7.4" y="-7.4" width="14.8" height="14.8" rx="2.1"
+      transform="scale(1 .485) rotate(45)" />
+  </defs>
+  <g transform="translate(12 12)" fill="#103640" stroke="#34defc" stroke-width="2.4">
+    <use href="#layer" y="4.4" />
+    <use href="#layer" />
+    <use href="#layer" y="-4.4" fill="#177389" />
+  </g>
+</svg>
