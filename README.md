@@ -2,9 +2,9 @@
 
 **Explore IFC4 buildings in 3D and 2D, right in your browser.** Find rooms and building elements, compare floors and inspect the records behind each result. Strata is open source and read-only. No account required. ChatGPT is optional.
 
-![Strata showing nine meeting rooms highlighted inside the Nordic office in 3D, with floor-by-floor area totals in Find](docs/assets/office.png)
+![West Riverside Hospital in Strata, with its curved wings colored by IFC class and eight storeys in the model tree](docs/assets/hospital.png)
 
-**Which floor has the most space in meeting rooms larger than 20 m²?** The nine rooms highlighted in blue meet both criteria. **Level_04** leads with four rooms totaling **94.28 m²** of recorded net area.
+_West Riverside Hospital · 15,316 objects · 8 storeys · 19 IFC classes_
 
 ## Get started
 
@@ -21,6 +21,14 @@ mise exec -- bun run dev
 ```
 
 Open the printed localhost URL in a desktop browser with WebGL 2. The sample house opens automatically. Choose **Open IFC** to load your own file. Strata reads one IFC4 STEP file at a time. IFC2x3, IFC4.3 and RVT aren’t supported.
+
+## Separate floors
+
+Press **S** to spread the storeys apart, then zoom in to compare the wings floor by floor. Press **S** again to bring them back together. **C** colors objects by IFC class.
+
+![Close-up of West Riverside Hospital with storeys separated vertically, exposing the internal layouts of the curved wings](docs/assets/storeys.png)
+
+To open this model, run `mise run fetch-models`, reload and click the filename. Choose **West Riverside Hospital → Architecture**.
 
 ## A 90-second walkthrough
 
@@ -49,15 +57,19 @@ The plan cuts through the building at **1.2 m** by default. Change the storey or
 2. Expand **Level_04**. The four qualifying rooms total **94.280387 m²**. Select `#54432` and press **P** to see it in plan.
 3. Check **6 with unknown use**. Across the entire file, 63 of 304 spaces have unresolved use. The ranking covers known quantities only. Strata doesn’t guess how those spaces are used or count missing area as zero.
 
+![Strata showing nine meeting rooms highlighted inside the Nordic office in 3D, with floor-by-floor area totals in Find](docs/assets/office.png)
+
 For a smaller test, open `fixtures/controlled/office.ifc` and repeat the filter. Only `#103` qualifies. `#102` is exactly 20 m² and `#104` has no recorded area.
 
 </details>
 
 ### Take the sample house apart
 
-Press **E** to separate the components. Why does the house have a kitchen but only two rooms? Search for `kitchen` in **Find** and select `#116`. The export classifies it as furniture inside the living room, not a third room.
+Press **E** to move individual components apart. The assembled house is on the left. On the right, the roof lifts away and the walls spread out, revealing the orange kitchen unit.
 
-![Exploded view of the sample house showing the roof, walls, kitchen unit and floor separated beside the IFC hierarchy](docs/assets/house.png)
+![Before and after pressing E: the same house from the same angle, assembled on the left and exploded on the right](docs/assets/house.png)
+
+Why does the house have a kitchen but only two rooms? Search for `kitchen` in **Find** and select `#116`. The export classifies it as furniture inside the living room, not a third room.
 
 Press **E** again to reassemble the house. Right-click an element to isolate or hide it. **R** resets the view, **?** lists shortcuts and **⌘K / Ctrl+K** opens the command palette.
 
@@ -88,4 +100,8 @@ Run `mise run fetch-models` with `curl` and `shasum` to download 11 optional IFC
 
 Strata’s original code is licensed under the [MIT License](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) and [model credits](fixtures/THIRD_PARTY_NOTICES.md).
 
-The house screenshot renders buildingSMART International’s Simple Scene under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The office screenshots and answer key adapt BIM4LCA, © 2024 Nordic Innovation, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). All screenshots show Strata’s rendering of unchanged models.
+Strata renders the original models without changing the IFC files.
+
+- Hospital screenshots and social preview: W. Solihin, _West Riverside Hospital IFC Models_, OpenIFC Model Repository, University of Auckland ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
+- Office screenshots and answer key: adapted from BIM4LCA, © 2024 Nordic Innovation ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).
+- House comparison: buildingSMART International, Simple Scene ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
