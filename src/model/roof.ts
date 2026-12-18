@@ -1,5 +1,5 @@
 import { IFCRELAGGREGATES, IFCROOF, type IfcAPI, type IFC4 } from "web-ifc";
-import { referenceId } from "./evidence";
+import { getLine, referenceId } from "./evidence";
 
 export function roofAssemblyIds(api: IfcAPI, handle: number) {
   const roofs = new Set(api.GetLineIDsWithType(handle, IFCROOF));
@@ -7,7 +7,7 @@ export function roofAssemblyIds(api: IfcAPI, handle: number) {
 
   const children = new Map<number, number[]>();
   for (const id of api.GetLineIDsWithType(handle, IFCRELAGGREGATES)) {
-    const relation: IFC4.IfcRelAggregates = api.GetLine(handle, id);
+    const relation: IFC4.IfcRelAggregates = getLine(api, handle, id);
     const parent = referenceId(relation.RelatingObject);
     const parts = children.get(parent) ?? [];
     for (const child of relation.RelatedObjects) parts.push(referenceId(child));

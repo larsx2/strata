@@ -4,7 +4,7 @@ import type { IfcModel } from "../model/reader";
 import type { Intent } from "../model/contract";
 import { areaOf, storeyName } from "../model/query";
 import { label, areaText } from "./record-format";
-import { criteriaText } from "./Records";
+import { criteriaText } from "./Find";
 
 export function findingText(model: IfcModel, f: Finding) {
   const answer = conclusion(model, f);

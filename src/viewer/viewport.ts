@@ -181,18 +181,18 @@ export function createViewport(
     fitted = false;
     const center = bounds.getCenter(new T.Vector3());
     const extent = bounds.getSize(new T.Vector3()).length() / 2;
-    const zoom = extent ? (0.74 * radius * (1 + ease(progress))) / extent : 1;
+    const target = extent ? (0.74 * radius * (1 + ease(progress))) / extent : 1;
     const start = performance.now();
     const origin = controls.target.clone();
     const offset = camera.position.clone().sub(origin);
     const initialZoom = camera.zoom / focusScale;
-    controls.maxZoom = Math.max(50, zoom * 2);
+    controls.maxZoom = Math.max(50, target * 2);
     glide = (time) => {
       const t = reduced.matches ? 1 : T.MathUtils.clamp((time - start) / 440, 0, 1);
-      const ease = 1 - (1 - t) ** 3;
+      const eased = 1 - (1 - t) ** 3;
       // Interpolate visible extent rather than zoom so distant parts stay in frame.
-      camera.zoom = focusScale / T.MathUtils.lerp(1 / initialZoom, 1 / zoom, ease);
-      controls.target.lerpVectors(origin, center, ease);
+      camera.zoom = focusScale / T.MathUtils.lerp(1 / initialZoom, 1 / target, eased);
+      controls.target.lerpVectors(origin, center, eased);
       camera.position.copy(controls.target).add(offset);
       camera.updateProjectionMatrix();
       controls.update();

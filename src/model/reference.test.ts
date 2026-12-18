@@ -29,13 +29,13 @@ describe.runIf(enabled)("IfcOpenShell STEP reference", () => {
       .split("\n")
       .map((line) => line.slice(0, line.indexOf("\t")))
       .filter((file) => file.endsWith(".ifc"));
-    expect(Object.keys(manifest).sort()).toEqual(
+    expect(Object.keys(manifest).toSorted()).toEqual(
       [
         "models/Building-Architecture.ifc",
         "controlled/office.ifc",
         `office/${office.file}`,
         ...files.map((file) => `ifc-bench/models/${file}`),
-      ].sort(),
+      ].toSorted(),
     );
   });
 
@@ -62,11 +62,11 @@ describe.runIf(enabled)("IfcOpenShell STEP reference", () => {
         const contents = Array.from(model.contents).flatMap(([space, items]) =>
           items.map((item): Link => [item.id, item.relationshipId, space]),
         );
-        expect(parents.sort(([a], [b]) => a - b)).toEqual(spatial.parents);
-        expect(contents.sort(([a, r], [b, s]) => a - b || r - s)).toEqual(spatial.contents);
+        expect(parents.toSorted(([a], [b]) => a - b)).toEqual(spatial.parents);
+        expect(contents.toSorted(([a, r], [b, s]) => a - b || r - s)).toEqual(spatial.contents);
         const ids = Object.values(reference.classes)
           .flat()
-          .sort((a, b) => a - b);
+          .toSorted((a, b) => a - b);
         expect(ids.map((id) => [id, model.storeys.get(id) ?? null])).toEqual(spatial.storeys);
       },
       60000,

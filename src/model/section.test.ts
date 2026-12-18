@@ -32,7 +32,7 @@ const sides = mesh(
 );
 
 function ids(plan: FloorPlan) {
-  return plan.shapes.map((shape) => shape.id).sort((a, b) => a - b);
+  return plan.shapes.map((shape) => shape.id).toSorted((a, b) => a - b);
 }
 
 function areas(plan: FloorPlan, id: number) {
@@ -73,7 +73,10 @@ test("preserves nested contours, shared placements, unassigned and spanning elem
   const upper = section(2, 1.2);
   expect(upper.y).toBeCloseTo(15.2);
   expect(ids(upper)).toEqual([7, 8]);
-  expect(areas(upper, 7).sort((a, b) => a - b)).toEqual([expect.closeTo(1), expect.closeTo(24)]);
+  expect(areas(upper, 7).toSorted((a, b) => a - b)).toEqual([
+    expect.closeTo(1),
+    expect.closeTo(24),
+  ]);
   expect(areas(upper, 8)).toEqual([expect.closeTo(1)]);
   expect(section(2, 5).shapes).toEqual([]);
   expect(section(1, 1).y).toBe(11);

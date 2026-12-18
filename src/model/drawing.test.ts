@@ -45,7 +45,7 @@ function listed({ parts, buffers }: Surfaces) {
       const digest = createHash("sha256").update(vertices).update(indices).digest("hex");
       return [id, digest, ...matrix].join(" ");
     })
-    .sort();
+    .toSorted();
 }
 
 function edgesAlongLength({ parts, buffers }: Surfaces, id: number) {
@@ -55,7 +55,7 @@ function edgesAlongLength({ parts, buffers }: Surfaces, id: number) {
     const { vertices } = buffers.get(part.geometry)!;
     for (let i = 0; i < vertices.length; i += 6) along.add(Math.round(vertices[i]! * 100) / 100);
   }
-  return [...along].sort((a, b) => a - b);
+  return [...along].toSorted((a, b) => a - b);
 }
 
 function draw(bytes: Uint8Array, budget: number) {
@@ -95,8 +95,8 @@ test("a slow cut shares the rest of the building once, then returns only what wa
   expect(first.model).toBe(model);
   expect(first.pending).toEqual([{ id: 911, layer: "physical" }]);
   const layers = Object.groupBy(first.parts, (part) => part.layer);
-  expect(layers.space?.map((part) => part.id).sort()).toEqual([101, 102, 103, 104]);
-  expect(layers.physical?.map((part) => part.id).sort()).toEqual([201, 202, 301, 910]);
+  expect(layers.space?.map((part) => part.id).toSorted()).toEqual([101, 102, 103, 104]);
+  expect(layers.physical?.map((part) => part.id).toSorted()).toEqual([201, 202, 301, 910]);
   expect(rest.parts.map((part) => part.id)).toEqual([911]);
   for (const part of rest.parts) expect(rest.buffers.has(part.geometry)).toBe(true);
 

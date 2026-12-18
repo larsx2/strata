@@ -1,7 +1,7 @@
 import type { Appearance } from "../model/contract";
 import type { IfcModel } from "../model/reader";
 import { areaOf, floorList, storeyName, type Report } from "../model/query";
-import { credentialProperty, redactSharedText, sharedJson } from "./chat";
+import { credentialProperty, redactSharedText, sharedJson } from "./redaction";
 
 function short(text: string | null | undefined, limit = 80) {
   return text == null ? undefined : redactSharedText(text).slice(0, limit);

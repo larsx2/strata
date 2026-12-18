@@ -16,7 +16,7 @@ test.each([
 #401=IFCRELAGGREGATES('0FVwMR1c51i8Oxdl3Dhtjl',#1,$,$,#252,(#400));
 ${cycle}`,
   );
-  const roofs = await withIfc(new TextEncoder().encode(nested), (_, api, handle) =>
+  const roofs = await withIfc(new TextEncoder().encode(nested), (_snapshot, api, handle) =>
     roofAssemblyIds(api, handle),
   );
   expect(roofs).toEqual(new Set([252, 400, 261, 285]));

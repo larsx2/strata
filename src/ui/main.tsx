@@ -1,3 +1,4 @@
+import * as S from "effect/Schema";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ChevronDown, FolderOpen } from "lucide-react";
@@ -82,17 +83,19 @@ function ModelLoading({ name, count }: { name: string; count: number | null }) {
   );
 }
 
+const decodeExamples = S.decodeUnknownSync(S.Array(S.String));
+
 function App() {
   const input = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState<{ file: Source }>({ file: null });
   const [recent, setRecent] = useState<File[]>([]);
-  const [examples, setExamples] = useState<string[]>([]);
+  const [examples, setExamples] = useState<readonly string[]>([]);
   useLayoutEffect(() => {
     const controller = new AbortController();
     async function loadExamples() {
       const response = await fetch("/api/models", { signal: controller.signal });
       if (response.ok && response.headers.get("content-type")?.includes("application/json"))
-        setExamples(await response.json());
+        setExamples(decodeExamples(await response.json()));
     }
     void loadExamples().catch((error) => {
       if (!controller.signal.aborted) console.warn("Local examples unavailable", error);

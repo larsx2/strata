@@ -150,6 +150,8 @@ export function dispatch(model: IfcModel, view: Appearance, input: unknown): Out
         status += " Isolation is still active. Choose Exit isolation to see the other storeys.";
       return display({ ...view, separated: !view.separated }, [], status);
     }
+    default:
+      break;
   }
   const result = resolve(model, view, intent);
   if (typeof result === "string") return message(result);

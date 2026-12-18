@@ -4,26 +4,38 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import * as S from "effect/Schema";
 import { modelSlug } from "../assistant/chat.ts";
 
-export class ChatGPTLoginRequired extends Error {}
-export class CodexEnvironmentOverride extends Error {}
-
-export class ModelUnavailable extends Error {
-  constructor() {
-    super("No compatible ChatGPT model available");
+export class ChatFailure extends Error {
+  constructor(
+    readonly status: number,
+    message?: string,
+  ) {
+    super(message);
   }
 }
+const loginRequired = () => new ChatFailure(401, "Sign in to Codex with ChatGPT");
+const environmentOverride = () => new ChatFailure(409, "Remove ~/.codex/.env");
+const modelUnavailable = () => new ChatFailure(422, "No compatible ChatGPT model available");
 
-type Model = {
-  slug: string;
-  visibility: string;
-  priority: number;
-  input_modalities: string[];
-};
+const ModelList = S.fromJsonString(
+  S.Struct({
+    models: S.Array(
+      S.Struct({
+        slug: S.String,
+        visibility: S.String,
+        priority: S.Number,
+        input_modalities: S.optionalKey(S.NullOr(S.Array(S.String))),
+      }),
+    ),
+  }),
+);
+type Model = (typeof ModelList.Type)["models"][number];
+const decodeModels = S.decodeUnknownSync(ModelList);
 
 function preferredModel(output: string) {
-  const { models }: { models: Model[] } = JSON.parse(output);
+  const { models } = decodeModels(output);
   let best: Model | undefined;
   for (const model of models) {
     if (model.visibility !== "list" || !modelSlug.test(model.slug)) continue;
@@ -31,7 +43,7 @@ function preferredModel(output: string) {
       continue;
     if (!best || model.priority < best.priority) best = model;
   }
-  if (!best) throw new ModelUnavailable();
+  if (!best) throw modelUnavailable();
   return best.slug;
 }
 
@@ -143,13 +155,12 @@ async function run(
   });
   signal.addEventListener("abort", stop, { once: true });
   try {
-    const closed = once(child, "close");
+    const closed: Promise<unknown[]> = once(child, "close");
     child.stdin.once("error", stop);
     child.stdin.end(input);
     const [code] = await closed;
     signal.throwIfAborted();
-    if (login && (code !== 0 || output.trim() !== "Logged in using ChatGPT"))
-      throw new ChatGPTLoginRequired();
+    if (login && (code !== 0 || output.trim() !== "Logged in using ChatGPT")) throw loginRequired();
     if (code !== 0) throw new Error("Codex unavailable");
     return output;
   } finally {
@@ -166,7 +177,7 @@ export async function runCodex(
 ): Promise<{ model: string; output: string }> {
   signal.throwIfAborted();
   // Codex loads this file before parsing --ignore-user-config, even with an empty env.
-  if (existsSync(join(homedir(), ".codex", ".env"))) throw new CodexEnvironmentOverride();
+  if (existsSync(join(homedir(), ".codex", ".env"))) throw environmentOverride();
   const cwd = await mkdtemp(join(tmpdir(), "strata-chat-"));
   try {
     const account = ["-c", 'cli_auth_credentials_store="file"', "-c", 'model_provider="openai"'];

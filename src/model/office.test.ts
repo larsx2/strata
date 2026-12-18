@@ -7,6 +7,8 @@ import { localIntent } from "../assistant/intent";
 import { readIfc } from "./reader";
 import { compareStoreys, query } from "./query";
 
+const areaOrNull = (area?: number) => (area === undefined ? null : expect.closeTo(area, 9));
+
 test.runIf(process.env.STRATA_OFFICE === "1")(
   "Nordic office: recorded meeting use and strict net area, by occurrence and storey",
   async () => {
@@ -69,8 +71,7 @@ test.runIf(process.env.STRATA_OFFICE === "1")(
         new Set(key.matches.filter((m) => m.storeyId === level.storeyId).map((m) => m.id)),
       );
       expect(level.missing).toBe(0);
-      if (expected) expect(level.total).toBeCloseTo(expected.area, 9);
-      else expect(level.total).toBeNull();
+      expect(level.total).toEqual(areaOrNull(expected?.area));
     }
     const answer = dispatch(
       model,

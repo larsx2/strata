@@ -11,22 +11,18 @@ import {
   SquarePen,
   X,
 } from "lucide-react";
-import {
-  askChat,
-  chatText,
-  redactSharedText,
-  sharedJson,
-  type ChatRequest,
-} from "../assistant/chat";
+import { askChat, chatText, type ChatRequest } from "../assistant/chat";
+import { redactSharedText, sharedJson } from "../assistant/redaction";
 import type { Criteria, Intent } from "../model/contract";
 import type { IfcModel } from "../model/reader";
 import { areaOf } from "../model/query";
-import { criteriaText } from "./Records";
+import { criteriaText } from "./Find";
 import { areaText, label } from "./record-format";
 import { Attachments } from "./Attachments";
 import { Reply } from "./Reply";
 import { investigate, type Finding } from "../assistant/investigation";
 import { FindingCard, findingText } from "./Finding";
+import { InvestigateConsent, SharePreview } from "./ShareDialogs";
 import "./assistant.css";
 
 export interface ActionResult {
@@ -430,90 +426,17 @@ export function Assistant({
           </div>
         </div>
       </form>
-      <dialog className="share" ref={consent} aria-labelledby="investigate-title">
-        <h2 id="investigate-title">Investigate this question</h2>
-        <p>
-          ChatGPT can request up to three local lookups. After the first message, Strata sends your
-          question and up to 8,000 characters of results per request: object IDs and classes, floor
-          names, counts and areas.
-        </p>
-        <p>
-          Only the first request includes recent chat and any image. Choose Not now for a single
-          reply.
-        </p>
-        <form method="dialog">
-          <button>Not now</button>
-          <button onClick={() => setInvestigating(true)}>Allow for this question</button>
-        </form>
-      </dialog>
-      <dialog
-        className="share"
-        ref={privacy}
-        aria-labelledby="share-title"
-        onClose={() => setReview(null)}
-      >
-        <div className="share-heading">
-          <h2 id="share-title">What ChatGPT receives</h2>
-          <button aria-label="Close" onClick={() => privacy.current?.close()}>
-            <X />
-          </button>
-        </div>
-        <p>
-          Your IFC file stays on this device. Strata uses your OpenAI subscription through Codex.
-        </p>
-        {review && (
-          <>
-            <dl>
-              <dt>Model</dt>
-              <dd>View, storeys, class counts and objects mentioned in your message</dd>
-              <dt>Selection</dt>
-              <dd>
-                {selected === null ? (
-                  "None"
-                ) : (
-                  <>
-                    {redactSharedText(label(model, selected))} #{selected}
-                    <small>Available dimensions, properties and contents</small>
-                  </>
-                )}
-              </dd>
-              <dt>Results</dt>
-              <dd>
-                {results.length
-                  ? results
-                      .slice(0, 12)
-                      .map((id) => redactSharedText(label(model, id)))
-                      .join(", ")
-                  : "No matches"}
-                <small>Filters, totals and up to 12 matches</small>
-              </dd>
-              <dt>Chat</dt>
-              <dd>
-                Your message
-                {review.history.length > 0 &&
-                  ` and ${review.history.length} previous ${review.history.length === 1 ? "exchange" : "exchanges"}`}
-              </dd>
-              <dt>Image</dt>
-              <dd>{image ? "One attachment" : "None"}</dd>
-            </dl>
-            <details>
-              <summary>Exact model text</summary>
-              <pre>{review.context}</pre>
-            </details>
-            {(review.history.length > 0 || review.prompt !== question.trim()) && (
-              <details>
-                <summary>Exact chat text</summary>
-                <pre>
-                  {[
-                    ...review.history.flatMap(({ question, answer }) => [question, answer]),
-                    review.prompt,
-                  ].join("\n\n")}
-                </pre>
-              </details>
-            )}
-          </>
-        )}
-      </dialog>
+      <InvestigateConsent dialog={consent} allow={() => setInvestigating(true)} />
+      <SharePreview
+        dialog={privacy}
+        review={review}
+        close={() => setReview(null)}
+        model={model}
+        selected={selected}
+        results={results}
+        image={image}
+        question={question}
+      />
     </section>
   );
 }

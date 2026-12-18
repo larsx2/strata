@@ -84,7 +84,7 @@ export function isometric({ parts, buffers }: Drawing, id: number) {
   if (!Number.isFinite(padding) || padding === 0) return null;
   frame.expandByScalar(padding).getSize(size);
   return {
-    faces: faces.sort((left, right) => left.depth - right.depth),
+    faces: faces.toSorted((left, right) => left.depth - right.depth),
     viewBox: `${frame.min.x} ${frame.min.y} ${size.x} ${size.y}`,
     center,
     spans: world.getSize(new Vector3()),

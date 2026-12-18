@@ -6,37 +6,16 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  ChevronLeft,
-  CircleHelp,
-  Eye,
-  EyeOff,
-  Focus,
-  FolderOpen,
-  Highlighter,
-  House,
-  Info,
-  Layers,
-  MessageSquareText,
-  Minus,
-  Palette,
-  PanelLeftClose,
-  PanelsTopLeft,
-  Plus,
-  RotateCcw,
-  Scan,
-  ScanSearch,
-  UnfoldVertical,
-  X,
-} from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { canSeparate, dispatch, initialView, type Outcome } from "../assistant/dispatch";
 import { modelContext } from "../assistant/context";
 import type { Intent } from "../model/contract";
 import type { Drawing } from "../model/drawing.worker";
-import { floorList, query, storeyName, type Report } from "../model/query";
-import { PlanCanvas, useSection } from "./FloorPlan";
+import { floorList, query, type Report } from "../model/query";
+import type { Cut } from "../model/section.worker";
+import { defaultPlanCut, PlanCanvas, useSection } from "./FloorPlan";
 import type { PlanViewport } from "../viewer/plan";
-import { classColor, createViewport, type Viewport } from "../viewer/viewport";
+import { createViewport, type Viewport } from "../viewer/viewport";
 import { Results } from "./Records";
 import { label, metres } from "./record-format";
 import { Inspector } from "./Inspector";
@@ -45,7 +24,12 @@ import { positionDimensions } from "./dimensions";
 import type { OrthographicCamera, Vector3 } from "three";
 import { isometric, worldSpans } from "./isometric";
 import { Assistant, type ActionResult } from "./Assistant";
-import { Commands, type Command } from "./Commands";
+import { Commands } from "./Commands";
+import { drawableClasses } from "./drawable";
+import { Notice } from "./Notice";
+import { workspaceCommands, type Tab } from "./workspace-commands";
+import { ViewControls } from "./ViewControls";
+import { Rail } from "./Rail";
 import "./workspace.css";
 
 const roomClasses = new Set(["IfcSpace"]);
@@ -53,38 +37,6 @@ const compactLayout = matchMedia("(max-width: 1100px)");
 function watchLayout(update: () => void) {
   compactLayout.addEventListener("change", update);
   return () => compactLayout.removeEventListener("change", update);
-}
-
-const tabs = [
-  { name: "Find", icon: ScanSearch, key: "1" },
-  { name: "Ask", icon: MessageSquareText, key: "2" },
-] as const;
-type Tab = (typeof tabs)[number]["name"];
-type Control = Command & { pressed?: boolean; description?: string };
-function tool({
-  label,
-  key,
-  run,
-  disabled,
-  disabledReason,
-  icon: Icon,
-  pressed,
-  description,
-}: Control) {
-  const reason = disabled ? disabledReason : undefined;
-  return (
-    <span key={label} title={reason ? `${label}: ${reason}` : `${description ?? label} (${key})`}>
-      <button
-        aria-label={label}
-        aria-description={reason}
-        aria-pressed={pressed}
-        disabled={disabled}
-        onClick={run}
-      >
-        {Icon && <Icon />}
-      </button>
-    </span>
-  );
 }
 
 export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: () => void }) {
@@ -95,19 +47,7 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
   const planView = useRef<PlanViewport | null>(null);
   const floors = useMemo(() => floorList(model), [model]);
   const [inPlan, setInPlan] = useState(false);
-  const defaultCut = useMemo(() => {
-    // The lowest level can be a foundation. Prefer a room-bearing level near project zero.
-    const occupied = new Set<number>();
-    for (const item of model.spatial.values()) {
-      if (item.ifcClass !== "IfcSpace") continue;
-      const storey = model.storeys.get(item.id);
-      if (storey !== undefined) occupied.add(storey);
-    }
-    const rooms = floors.filter((floor) => occupied.has(floor.id));
-    const candidates = rooms.length ? rooms : floors;
-    const ground = candidates.find((floor) => (model.elevations.get(floor.id) ?? -Infinity) >= 0);
-    return { storey: (ground ?? candidates[0])?.id ?? null, height: 1.2 };
-  }, [model, floors]);
+  const defaultCut = useMemo(() => defaultPlanCut(model, floors), [model, floors]);
   const [cut, setCut] = useState(defaultCut);
   const { plan, failed: sectionFailed } = useSection(drawing, inPlan ? cut : null);
   const active = inPlan ? planView : viewport;
@@ -126,34 +66,14 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
   const [modal, setModal] = useState<"palette" | "help" | null>(null);
   const [failed, setFailed] = useState(false);
   const classes = useMemo(
-    () => [...new Set(Array.from(model.objects.values(), (i) => i.ifcClass))].sort(),
+    () => [...new Set(Array.from(model.objects.values(), (i) => i.ifcClass))].toSorted(),
     [model],
   );
   const [{ report: requested, browsing }, setResults] = useState(() => ({
     report: query(model, { ifcClass: classes.includes("IfcSpace") ? "IfcSpace" : "*" }),
     browsing: true,
   }));
-  const { drawable, legend, roofClasses } = useMemo(() => {
-    const drawable = new Set<number>();
-    const legend = new Set<string>();
-    const roofClasses = new Set(["IfcRoof"]);
-    const otherClasses = new Set<string>();
-    let hasInterior = false;
-    for (const { id, layer } of [...drawing.parts, ...drawing.pending]) {
-      if (layer !== "roof" && layer !== "proxy") hasInterior = true;
-      if (drawable.has(id)) continue;
-      drawable.add(id);
-      const item = model.objects.get(id);
-      if (!item) continue;
-      legend.add(item.ifcClass);
-      if (layer === "roof") roofClasses.add(item.ifcClass);
-      else otherClasses.add(item.ifcClass);
-    }
-    // A class such as IfcSlab can contain both roofs and ordinary floors.
-    for (const type of otherClasses) roofClasses.delete(type);
-    if (!hasInterior) roofClasses.clear();
-    return { drawable, legend: [...legend].sort(), roofClasses };
-  }, [drawing, model]);
+  const { drawable, legend, roofClasses } = useMemo(() => drawableClasses(drawing), [drawing]);
   const unavailable =
     inPlan || exploded || view.isolated ? undefined : view.cutaway ? roofClasses : roomClasses;
   // Only category shortcuts follow the view. Explicit queries always cover the model.
@@ -182,9 +102,12 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
     setInspecting(true);
     if (compactLayout.matches) setCollapsed(false);
   }
-  function pick(id: number | null) {
+  function interrupt() {
     pending.current?.abort();
     setNotice(null);
+  }
+  function pick(id: number | null) {
+    interrupt();
     if (id !== null) {
       showDetails();
       cameraAction.current = "focus";
@@ -248,22 +171,21 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
       results.ids.some((id) => drawable.has(id) && !view.hidden.has(id))
     );
   }
-  function applyResults(next: Report, browsing: boolean, isolate = resultsOnly) {
-    setResults({ report: next, browsing });
+  function applyResults(next: Report, fromBrowse: boolean, isolate = resultsOnly) {
+    setResults({ report: next, browsing: fromBrowse });
     const matches = new Set(next.ids.length === model.objects.size ? [] : next.ids);
-    const active = isolate && canIsolate(next);
-    setResultsOnly(active);
+    const isolating = isolate && canIsolate(next);
+    setResultsOnly(isolating);
     setView({
       ...view,
       selected:
-        active && view.selected !== null && !matches.has(view.selected) ? null : view.selected,
-      isolated: active ? matches : resultsOnly ? null : view.isolated,
+        isolating && view.selected !== null && !matches.has(view.selected) ? null : view.selected,
+      isolated: isolating ? matches : resultsOnly ? null : view.isolated,
       highlighted: next.issue ? view.highlighted : matches,
     });
   }
   function search(text: string) {
-    pending.current?.abort();
-    setNotice(null);
+    interrupt();
     applyResults(query(model, { ifcClass: "*", search: text }), false);
   }
   function run(
@@ -310,48 +232,12 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
   function mode(cutaway: boolean) {
     if (cutaway === view.cutaway) return;
     cameraAction.current = "fit";
-    pending.current?.abort();
-    setNotice(null);
+    interrupt();
     setView({ ...view, cutaway, selected: null });
   }
   const records = { model, view, run };
   const selected = view.selected !== null && drawable.has(view.selected);
-  const feedback = notice && (
-    <div className="notice" aria-live="polite">
-      {notice.message}
-      {notice.kind === "choices" &&
-        notice.ids.map((id) => (
-          <button
-            key={id}
-            onClick={() =>
-              run({
-                action: notice.action,
-                id,
-                ...(notice.property ? { property: notice.property } : {}),
-              })
-            }
-          >
-            {label(model, id)} · {storeyName(model, model.storeys.get(id))} #{id}
-          </button>
-        ))}
-      {notice.kind === "confirm" && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const name = new FormData(e.currentTarget).get("proxy");
-            if (typeof name === "string" && name.trim())
-              run({ action: "list", criteria: { ...notice.criteria, name: name.trim() } });
-          }}
-        >
-          <label>
-            Name contains
-            <input name="proxy" required defaultValue={notice.criteria.name} />
-          </label>
-          <button>Confirm name search</button>
-        </form>
-      )}
-    </div>
-  );
+  const feedback = notice && <Notice notice={notice} model={model} run={run} />;
   if (failed)
     return (
       <p role="alert">
@@ -360,177 +246,45 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
     );
 
   const hidden = view.selected !== null && view.hidden.has(view.selected);
-  const colorByClass: Control = {
-    group: "View",
-    label: "Color by class",
-    key: "C",
-    icon: Palette,
-    pressed: view.colored,
-    run: () => run({ action: "color" }),
-  };
-  const appearance: Control[] = [
-    {
-      group: "View",
-      label: "Explode components",
-      key: "E",
-      icon: UnfoldVertical,
-      pressed: exploded,
-      description: exploded ? "Reassemble components" : "Explode components",
-      run: () => {
-        pending.current?.abort();
-        cameraAction.current = selected && !hidden ? "focus" : "fit";
-        setExploded(!exploded);
-      },
-    },
-    colorByClass,
-    {
-      group: "View",
-      label: "Separate floors",
-      key: "S",
-      icon: Layers,
-      disabled: !levels,
-      disabledReason: "Requires two storeys at different elevations.",
-      pressed: view.separated,
-      description: view.separated ? "Rejoin floors" : "Separate floors",
-      run: () => run({ action: "separate" }),
-    },
-  ];
-  const reset: Command = {
-    group: "View",
-    label: "Reset view",
-    key: "R",
-    icon: RotateCcw,
-    run: () => run({ action: "reset" }),
-  };
-  const camera: Control[] = [
-    {
-      group: "Camera",
-      label: "Zoom in",
-      key: "+",
-      icon: Plus,
-      run: () => active.current?.zoom(1.25),
-    },
-    {
-      group: "Camera",
-      label: "Zoom out",
-      key: "-",
-      icon: Minus,
-      run: () => active.current?.zoom(0.8),
-    },
-    {
-      group: "Camera",
-      label: "Fit model",
-      key: "F",
-      icon: Focus,
-      run: () => active.current?.fit(),
-    },
-  ];
   const isolated = view.isolated;
-  const modes: Control[] =
-    inPlan || exploded || isolated
-      ? []
-      : [
-          {
-            group: "View",
-            label: "Exterior",
-            description: "Show the roof and solid walls",
-            key: "B",
-            icon: House,
-            pressed: !view.cutaway,
-            run: () => mode(false),
-          },
-          {
-            group: "View",
-            label: "Interior",
-            description: "Look through walls and pick rooms",
-            key: "V",
-            icon: PanelsTopLeft,
-            pressed: view.cutaway,
-            run: () => mode(true),
-          },
-        ];
-  const onlyId = isolated?.size === 1 ? isolated.values().next().value : undefined;
   function exitIsolation() {
-    pending.current?.abort();
-    setNotice(null);
+    interrupt();
     setResultsOnly(false);
     setView({ ...view, isolated: null });
   }
   function restoreHidden() {
-    pending.current?.abort();
-    setNotice(null);
+    interrupt();
     setView({ ...view, hidden: new Set() });
   }
-  const visibility: Command = {
-    group: "Selection",
-    label: hidden ? "Show selected" : "Hide selected",
-    key: "X",
-    icon: hidden ? Eye : EyeOff,
-    disabled: !selected || (onlyId === view.selected && !hidden),
-    run: () => run({ action: hidden ? "inspect" : "hide", target: "selection" }),
-  };
-  const isolation: Command = {
-    group: "Selection",
-    label: isolated ? "Exit isolation" : "Isolate selected",
-    key: "I",
-    icon: Scan,
-    disabled: !isolated && !selected,
-    run: isolated ? exitIsolation : () => run({ action: "isolate", target: "selection" }),
-  };
-  const displayTools = inPlan ? [colorByClass] : appearance;
-  const commands: Command[] = [
-    ...tabs.map(({ name, icon, key }) => ({
-      group: "Workspace",
-      label: name,
-      key,
-      icon,
-      run: () => show(name),
-    })),
-    {
-      group: "Workspace",
-      label: "Toggle panel",
-      key: "]",
-      icon: PanelLeftClose,
-      run: () => setCollapsed(!collapsed),
+  function changeCut(next: Cut) {
+    pending.current?.abort();
+    if (next.storey !== cut.storey) cameraAction.current = undefined;
+    setCut(next);
+  }
+  const controls = workspaceCommands({
+    view,
+    inPlan,
+    exploded,
+    collapsed,
+    separable: levels,
+    selected,
+    hidden,
+    camera: active,
+    run,
+    explode: () => {
+      pending.current?.abort();
+      cameraAction.current = selected && !hidden ? "focus" : "fit";
+      setExploded(!exploded);
     },
-    { group: "Workspace", label: "Open IFC", key: "O", icon: FolderOpen, run: openFile },
-    {
-      group: "View",
-      label: inPlan ? "Show 3D model" : "Show 2D floor plan",
-      key: "P",
-      run: () => switchView(!inPlan),
-    },
-    ...modes,
-    ...displayTools,
-    {
-      group: "Selection",
-      label: "Keep selection highlighted",
-      key: "H",
-      icon: Highlighter,
-      disabled: !selected,
-      run: () => run({ action: "highlight", target: "selection" }),
-    },
-    reset,
-    ...camera,
-    {
-      group: "Selection",
-      label: "Focus selected",
-      key: "Z",
-      icon: Focus,
-      disabled: !selected,
-      run: () => run({ action: "focus", target: "selection" }),
-    },
-    visibility,
-    isolation,
-    {
-      group: "Selection",
-      label: "Clear selection",
-      key: "Escape",
-      icon: X,
-      disabled: view.selected === null,
-      run: () => pick(null),
-    },
-  ];
+    setCutaway: mode,
+    switchView,
+    show,
+    setCollapsed,
+    openFile,
+    exitIsolation,
+    clearSelection: () => pick(null),
+  });
+  const { commands, isolation } = controls;
   return (
     <>
       <section className="viewport" aria-label="Model view">
@@ -579,122 +333,21 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
             )}
           </div>
         )}
-        <div className="view-controls">
-          <div className="mode" role="group" aria-label="Projection">
-            <button aria-pressed={!inPlan} title="3D model (P)" onClick={() => switchView(false)}>
-              3D
-            </button>
-            <button aria-pressed={inPlan} title="Floor plan (P)" onClick={() => switchView(true)}>
-              2D
-            </button>
-          </div>
-          {inPlan && (
-            <div className="mode plan-settings">
-              {floors.length > 0 && (
-                <select
-                  aria-label="Plan storey"
-                  value={cut.storey ?? ""}
-                  onChange={(event) => {
-                    pending.current?.abort();
-                    cameraAction.current = undefined;
-                    setCut({ ...cut, storey: Number(event.currentTarget.value) });
-                  }}
-                >
-                  {floors.map((floor) => (
-                    <option key={floor.id} value={floor.id}>
-                      {storeyName(model, floor.id)}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <label title="Horizontal cut above the storey">
-                Cut
-                <input
-                  type="number"
-                  aria-label="Cut height in metres"
-                  min="0"
-                  step="0.1"
-                  required
-                  defaultValue={cut.height}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") event.currentTarget.blur();
-                  }}
-                  onBlur={(event) => {
-                    const input = event.currentTarget;
-                    if (!input.validity.valid) {
-                      input.value = String(cut.height);
-                      return;
-                    }
-                    if (input.valueAsNumber !== cut.height) {
-                      pending.current?.abort();
-                      setCut({ ...cut, height: input.valueAsNumber });
-                    }
-                  }}
-                />{" "}
-                m
-              </label>
-            </div>
-          )}
-          {isolated ? (
-            <div className="mode isolation-status">
-              <Scan />
-              <span role="status">
-                {onlyId !== undefined
-                  ? `Only ${label(model, onlyId)}`
-                  : `${isolated.size} isolated`}
-              </span>
-              <button onClick={exitIsolation} title="Return to the previous visibility (I)">
-                Exit isolation
-              </button>
-            </div>
-          ) : (
-            modes.length > 0 && (
-              <div className="mode" role="group" aria-label="Building view">
-                {modes.map(({ label, key, icon: Icon, run, pressed, description }) => (
-                  <button
-                    key={label}
-                    title={`${description} (${key})`}
-                    aria-pressed={pressed}
-                    onClick={run}
-                  >
-                    {Icon && <Icon />}
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )
-          )}
-          {!isolated && view.hidden.size > 0 && (
-            <button className="restore-hidden" onClick={restoreHidden}>
-              <EyeOff /> {view.hidden.size} hidden <span>Show all</span>
-            </button>
-          )}
-        </div>
-        {drawing.pending.length > 0 && (
-          <p className="drawing-status" role="status">
-            Drawing {drawing.pending.length} more elements…
-          </p>
-        )}
-        <div className="display-tools">{displayTools.map(tool)}</div>
-        {view.colored && (
-          <div className="legend" aria-label="IFC class colors">
-            {legend.map((c) => (
-              <div key={c}>
-                <i style={{ backgroundColor: classColor(c) }} />
-                {c}
-              </div>
-            ))}
-          </div>
-        )}
-        <button
-          className="reset-view"
-          title="Restore visibility, display and camera (R)"
-          aria-keyshortcuts="R"
-          onClick={reset.run}
-        >
-          <RotateCcw /> {reset.label}
-        </button>
-        <div className="camera">{camera.map(tool)}</div>
+        <ViewControls
+          model={model}
+          floors={floors}
+          cut={cut}
+          changeCut={changeCut}
+          inPlan={inPlan}
+          switchView={switchView}
+          isolated={isolated}
+          exitIsolation={exitIsolation}
+          hiddenCount={view.hidden.size}
+          restoreHidden={restoreHidden}
+          drawingCount={drawing.pending.length}
+          legend={view.colored ? legend : null}
+          controls={controls}
+        />
       </section>
       <aside className="workspace-pane" hidden={collapsed || detailsTab}>
         {tab !== "Ask" && (
@@ -742,7 +395,10 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
             <div
               className="panel"
               onContextMenu={(event) => {
-                const row = (event.target as HTMLElement).closest<HTMLElement>("[data-element]");
+                const row =
+                  event.target instanceof Element
+                    ? event.target.closest<HTMLElement>("[data-element]")
+                    : null;
                 if (!row) return;
                 event.preventDefault();
                 const rect = row.getBoundingClientRect();
@@ -763,8 +419,7 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
                 drawableClasses={legend}
                 toggleResults={() => {
                   if (resultsOnly) return exitIsolation();
-                  pending.current?.abort();
-                  setNotice(null);
+                  interrupt();
                   applyResults(report, browsing, true);
                 }}
                 unavailable={unavailable}
@@ -788,47 +443,19 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
           toggleIsolation={isolation.run}
         />
       )}
-      <nav aria-label="Workspace" className="rail">
-        {tabs.map(({ name, icon: Icon, key }) => (
-          <button
-            key={name}
-            aria-keyshortcuts={key}
-            aria-label={name}
-            aria-pressed={!collapsed && !detailsTab && tab === name}
-            onClick={() => show(name)}
-          >
-            <Icon />
-            <span>
-              {name} <kbd>{key}</kbd>
-            </span>
-          </button>
-        ))}
-        {compact && view.selected !== null && (
-          <button
-            aria-label="Element details"
-            aria-pressed={detailsTab && !collapsed}
-            onClick={showDetails}
-          >
-            <Info />
-            <span>Details</span>
-          </button>
-        )}
-        <button
-          className="rail-help"
-          aria-label="Keyboard shortcuts"
-          title="Keyboard shortcuts (?)"
-          onClick={() => setModal("help")}
-        >
-          <CircleHelp />
-        </button>
-        <button
-          aria-label={collapsed ? "Expand panel" : "Hide panel"}
-          title="Toggle panel (])"
-          onClick={() => setCollapsed(!collapsed)}
-        >
-          <PanelLeftClose />
-        </button>
-      </nav>
+      <Rail
+        tab={tab}
+        open={!collapsed && !detailsTab}
+        show={show}
+        details={
+          compact && view.selected !== null
+            ? { open: detailsTab && !collapsed, show: showDetails }
+            : null
+        }
+        help={() => setModal("help")}
+        collapsed={collapsed}
+        setCollapsed={setCollapsed}
+      />
       {menu && (
         <ElementMenu
           target={menu}

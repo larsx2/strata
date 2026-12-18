@@ -95,7 +95,7 @@ export function visibleRows(
   included?: ReadonlySet<TreeRow>,
 ) {
   const rows: TreeRow[] = [];
-  const stack = tree.roots.slice().reverse();
+  const stack = tree.roots.toReversed();
   while (stack.length) {
     const row = stack.pop()!;
     if (included && !included.has(row)) continue;

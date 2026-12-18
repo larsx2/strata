@@ -1,8 +1,9 @@
 import type { IfcModel } from "../model/reader";
-import { areaOf, compareStoreys, storeyName, type Comparison } from "../model/query";
+import { areaOf, compareStoreys, isRoomQuery, storeyName, type Comparison } from "../model/query";
 import type { Intent } from "../model/contract";
 import { dispatch, initialView } from "./dispatch";
-import { askChat, redactSharedText, type ChatRequest, type ChatReply } from "./chat";
+import { askChat, type ChatRequest, type ChatReply } from "./chat";
+import { redactSharedText } from "./redaction";
 
 type Claim = NonNullable<ChatReply["claim"]>;
 type Read =
@@ -58,10 +59,10 @@ function read(
 
 // Share only bounded summaries. All occurrence sets and ranking decisions stay in the browser.
 function summary(model: IfcModel, result: Read, index: number) {
-  const read = index + 1;
+  const position = index + 1;
   if (result.kind === "inspect")
     return {
-      read,
+      read: position,
       action: "inspect",
       id: result.id,
       area: result.area,
@@ -69,7 +70,7 @@ function summary(model: IfcModel, result: Read, index: number) {
     };
   const { levels, leaders, report } = result.comparison;
   return {
-    read,
+    read: position,
     action: "list",
     count: report.ids.length,
     netAreaM2: report.total,
@@ -101,8 +102,7 @@ function bind(results: Read[], claim: Claim): Finding {
   }
   if (kind === "area" || kind === "inspect") return invalid;
   const { report, levels, leaders } = result.comparison;
-  if (kind !== "count" && report.criteria.ifcClass?.trim().toLowerCase() !== "ifcspace")
-    return invalid;
+  if (kind !== "count" && !isRoomQuery(report.criteria)) return invalid;
   const level = storeyId === undefined ? undefined : levels.find((l) => l.storeyId === storeyId);
   if (storeyId !== undefined && (!level || kind === "leaders")) return invalid;
   const { ids, total, missing } = level ?? report;

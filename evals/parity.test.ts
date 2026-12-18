@@ -6,7 +6,7 @@ import StrataProvider, { loadFixture, observe } from "./provider";
 import score from "./score";
 
 function context(id: string) {
-  const row = config.tests.find((test) => test.vars.id === id);
+  const row = config.tests.find((entry) => entry.vars.id === id);
   if (!row) throw new Error(`Missing Promptfoo case ${id}`);
   return row;
 }

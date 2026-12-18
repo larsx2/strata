@@ -177,7 +177,7 @@ test("different single methods prevent comparison without masking earlier blocke
   uses.delete(104);
   const model = { ...office, netFloorAreas: areas, uses };
   const { levels: storeys } = compareStoreys(model, meetingOver20);
-  expect(storeys.flatMap((level) => level.unassessed).sort((a, b) => a.id - b.id)).toEqual([
+  expect(storeys.flatMap((level) => level.unassessed).toSorted((a, b) => a.id - b.id)).toEqual([
     { id: 101, reason: "method" },
     { id: 102, reason: "method" },
     { id: 103, reason: "method" },

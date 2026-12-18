@@ -3,10 +3,10 @@ import { pipeline } from "node:stream";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite-plus";
 import { decodeChatRequest } from "../assistant/chat.ts";
-import { answerChat, InvalidImage } from "./chat.ts";
-import { ChatGPTLoginRequired, CodexEnvironmentOverride, ModelUnavailable } from "./chatCodex.ts";
+import { answerChat } from "./chat.ts";
+import { ChatFailure } from "./chatCodex.ts";
 
-const loopback = ["::1", "127.0.0.1", "::ffff:127.0.0.1"];
+const loopback = new Set(["::1", "127.0.0.1", "::ffff:127.0.0.1"]);
 // One data URL plus 34,000 UTF-16 code units even if each needs a JSON escape.
 const limit = 1_710_000;
 
@@ -14,7 +14,7 @@ function localRequest({ headers, socket }: IncomingMessage) {
   const { host, origin } = headers;
   return (
     socket.remoteAddress &&
-    loopback.includes(socket.remoteAddress) &&
+    loopback.has(socket.remoteAddress ?? "") &&
     host &&
     ["localhost", "127.0.0.1", "[::1]"].some((name) => host === `${name}:${socket.localPort}`) &&
     origin === `http://${host}` &&
@@ -48,6 +48,7 @@ export function chatMiddleware(provider: typeof answerChat) {
       let bytes = 0;
       req.setEncoding("utf8");
       for await (const chunk of req) {
+        if (typeof chunk !== "string") return fail(400);
         bytes += Buffer.byteLength(chunk);
         if (bytes > limit) return fail(413);
         body += chunk;
@@ -63,11 +64,7 @@ export function chatMiddleware(provider: typeof answerChat) {
       } catch (error) {
         if (controller.signal.aborted) return;
         if (timeout.aborted) return fail(504);
-        if (error instanceof InvalidImage) return fail(400);
-        if (error instanceof ChatGPTLoginRequired) return fail(401);
-        if (error instanceof ModelUnavailable) return fail(422);
-        if (error instanceof CodexEnvironmentOverride) return fail(409);
-        fail(503);
+        fail(error instanceof ChatFailure ? error.status : 503);
       }
     } catch {
       if (!res.destroyed) fail(400);
@@ -111,7 +108,10 @@ function exampleModels() {
 }
 
 export function providerPlugin(): Plugin {
-  const middleware = chatMiddleware(answerChat);
+  const chat = chatMiddleware(answerChat);
+  const middleware = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    void chat(req, res, next);
+  };
   return {
     name: "strata-local-assistant",
     configureServer(server) {
