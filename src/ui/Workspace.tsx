@@ -9,32 +9,19 @@ import {
 import {
   ChevronLeft,
   CircleHelp,
-  Eye,
   EyeOff,
-  Focus,
-  FolderOpen,
-  Highlighter,
-  House,
   Info,
-  Layers,
-  MessageSquareText,
-  Minus,
-  Palette,
   PanelLeftClose,
-  PanelsTopLeft,
-  Plus,
   RotateCcw,
   Scan,
-  ScanSearch,
-  UnfoldVertical,
-  X,
 } from "lucide-react";
 import { canSeparate, dispatch, initialView, type Outcome } from "../assistant/dispatch";
 import { modelContext } from "../assistant/context";
 import type { Intent } from "../model/contract";
 import type { Drawing } from "../model/drawing.worker";
-import { floorList, query, storeyName, type Report } from "../model/query";
-import { PlanCanvas, useSection } from "./FloorPlan";
+import { floorList, query, type Report } from "../model/query";
+import type { Cut } from "../model/section.worker";
+import { defaultPlanCut, PlanCanvas, PlanSettings, useSection } from "./FloorPlan";
 import type { PlanViewport } from "../viewer/plan";
 import { classColor, createViewport, type Viewport } from "../viewer/viewport";
 import { Results } from "./Records";
@@ -45,7 +32,10 @@ import { positionDimensions } from "./dimensions";
 import type { OrthographicCamera, Vector3 } from "three";
 import { isometric, worldSpans } from "./isometric";
 import { Assistant, type ActionResult } from "./Assistant";
-import { Commands, type Command } from "./Commands";
+import { Commands } from "./Commands";
+import { drawableClasses } from "./drawable";
+import { Notice } from "./Notice";
+import { tabs, workspaceCommands, type Control, type Tab } from "./workspace-commands";
 import "./workspace.css";
 
 const roomClasses = new Set(["IfcSpace"]);
@@ -55,12 +45,6 @@ function watchLayout(update: () => void) {
   return () => compactLayout.removeEventListener("change", update);
 }
 
-const tabs = [
-  { name: "Find", icon: ScanSearch, key: "1" },
-  { name: "Ask", icon: MessageSquareText, key: "2" },
-] as const;
-type Tab = (typeof tabs)[number]["name"];
-type Control = Command & { pressed?: boolean; description?: string };
 function tool({
   label,
   key,
@@ -95,19 +79,7 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
   const planView = useRef<PlanViewport | null>(null);
   const floors = useMemo(() => floorList(model), [model]);
   const [inPlan, setInPlan] = useState(false);
-  const defaultCut = useMemo(() => {
-    // The lowest level can be a foundation. Prefer a room-bearing level near project zero.
-    const occupied = new Set<number>();
-    for (const item of model.spatial.values()) {
-      if (item.ifcClass !== "IfcSpace") continue;
-      const storey = model.storeys.get(item.id);
-      if (storey !== undefined) occupied.add(storey);
-    }
-    const rooms = floors.filter((floor) => occupied.has(floor.id));
-    const candidates = rooms.length ? rooms : floors;
-    const ground = candidates.find((floor) => (model.elevations.get(floor.id) ?? -Infinity) >= 0);
-    return { storey: (ground ?? candidates[0])?.id ?? null, height: 1.2 };
-  }, [model, floors]);
+  const defaultCut = useMemo(() => defaultPlanCut(model, floors), [model, floors]);
   const [cut, setCut] = useState(defaultCut);
   const { plan, failed: sectionFailed } = useSection(drawing, inPlan ? cut : null);
   const active = inPlan ? planView : viewport;
@@ -133,27 +105,7 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
     report: query(model, { ifcClass: classes.includes("IfcSpace") ? "IfcSpace" : "*" }),
     browsing: true,
   }));
-  const { drawable, legend, roofClasses } = useMemo(() => {
-    const drawable = new Set<number>();
-    const legend = new Set<string>();
-    const roofClasses = new Set(["IfcRoof"]);
-    const otherClasses = new Set<string>();
-    let hasInterior = false;
-    for (const { id, layer } of [...drawing.parts, ...drawing.pending]) {
-      if (layer !== "roof" && layer !== "proxy") hasInterior = true;
-      if (drawable.has(id)) continue;
-      drawable.add(id);
-      const item = model.objects.get(id);
-      if (!item) continue;
-      legend.add(item.ifcClass);
-      if (layer === "roof") roofClasses.add(item.ifcClass);
-      else otherClasses.add(item.ifcClass);
-    }
-    // A class such as IfcSlab can contain both roofs and ordinary floors.
-    for (const type of otherClasses) roofClasses.delete(type);
-    if (!hasInterior) roofClasses.clear();
-    return { drawable, legend: [...legend].sort(), roofClasses };
-  }, [drawing, model]);
+  const { drawable, legend, roofClasses } = useMemo(() => drawableClasses(drawing), [drawing]);
   const unavailable =
     inPlan || exploded || view.isolated ? undefined : view.cutaway ? roofClasses : roomClasses;
   // Only category shortcuts follow the view. Explicit queries always cover the model.
@@ -182,9 +134,12 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
     setInspecting(true);
     if (compactLayout.matches) setCollapsed(false);
   }
-  function pick(id: number | null) {
+  function interrupt() {
     pending.current?.abort();
     setNotice(null);
+  }
+  function pick(id: number | null) {
+    interrupt();
     if (id !== null) {
       showDetails();
       cameraAction.current = "focus";
@@ -262,8 +217,7 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
     });
   }
   function search(text: string) {
-    pending.current?.abort();
-    setNotice(null);
+    interrupt();
     applyResults(query(model, { ifcClass: "*", search: text }), false);
   }
   function run(
@@ -310,48 +264,12 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
   function mode(cutaway: boolean) {
     if (cutaway === view.cutaway) return;
     cameraAction.current = "fit";
-    pending.current?.abort();
-    setNotice(null);
+    interrupt();
     setView({ ...view, cutaway, selected: null });
   }
   const records = { model, view, run };
   const selected = view.selected !== null && drawable.has(view.selected);
-  const feedback = notice && (
-    <div className="notice" aria-live="polite">
-      {notice.message}
-      {notice.kind === "choices" &&
-        notice.ids.map((id) => (
-          <button
-            key={id}
-            onClick={() =>
-              run({
-                action: notice.action,
-                id,
-                ...(notice.property ? { property: notice.property } : {}),
-              })
-            }
-          >
-            {label(model, id)} · {storeyName(model, model.storeys.get(id))} #{id}
-          </button>
-        ))}
-      {notice.kind === "confirm" && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const name = new FormData(e.currentTarget).get("proxy");
-            if (typeof name === "string" && name.trim())
-              run({ action: "list", criteria: { ...notice.criteria, name: name.trim() } });
-          }}
-        >
-          <label>
-            Name contains
-            <input name="proxy" required defaultValue={notice.criteria.name} />
-          </label>
-          <button>Confirm name search</button>
-        </form>
-      )}
-    </div>
-  );
+  const feedback = notice && <Notice notice={notice} model={model} run={run} />;
   if (failed)
     return (
       <p role="alert">
@@ -360,177 +278,44 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
     );
 
   const hidden = view.selected !== null && view.hidden.has(view.selected);
-  const colorByClass: Control = {
-    group: "View",
-    label: "Color by class",
-    key: "C",
-    icon: Palette,
-    pressed: view.colored,
-    run: () => run({ action: "color" }),
-  };
-  const appearance: Control[] = [
-    {
-      group: "View",
-      label: "Explode components",
-      key: "E",
-      icon: UnfoldVertical,
-      pressed: exploded,
-      description: exploded ? "Reassemble components" : "Explode components",
-      run: () => {
-        pending.current?.abort();
-        cameraAction.current = selected && !hidden ? "focus" : "fit";
-        setExploded(!exploded);
-      },
-    },
-    colorByClass,
-    {
-      group: "View",
-      label: "Separate floors",
-      key: "S",
-      icon: Layers,
-      disabled: !levels,
-      disabledReason: "Requires two storeys at different elevations.",
-      pressed: view.separated,
-      description: view.separated ? "Rejoin floors" : "Separate floors",
-      run: () => run({ action: "separate" }),
-    },
-  ];
-  const reset: Command = {
-    group: "View",
-    label: "Reset view",
-    key: "R",
-    icon: RotateCcw,
-    run: () => run({ action: "reset" }),
-  };
-  const camera: Control[] = [
-    {
-      group: "Camera",
-      label: "Zoom in",
-      key: "+",
-      icon: Plus,
-      run: () => active.current?.zoom(1.25),
-    },
-    {
-      group: "Camera",
-      label: "Zoom out",
-      key: "-",
-      icon: Minus,
-      run: () => active.current?.zoom(0.8),
-    },
-    {
-      group: "Camera",
-      label: "Fit model",
-      key: "F",
-      icon: Focus,
-      run: () => active.current?.fit(),
-    },
-  ];
   const isolated = view.isolated;
-  const modes: Control[] =
-    inPlan || exploded || isolated
-      ? []
-      : [
-          {
-            group: "View",
-            label: "Exterior",
-            description: "Show the roof and solid walls",
-            key: "B",
-            icon: House,
-            pressed: !view.cutaway,
-            run: () => mode(false),
-          },
-          {
-            group: "View",
-            label: "Interior",
-            description: "Look through walls and pick rooms",
-            key: "V",
-            icon: PanelsTopLeft,
-            pressed: view.cutaway,
-            run: () => mode(true),
-          },
-        ];
-  const onlyId = isolated?.size === 1 ? isolated.values().next().value : undefined;
   function exitIsolation() {
-    pending.current?.abort();
-    setNotice(null);
+    interrupt();
     setResultsOnly(false);
     setView({ ...view, isolated: null });
   }
   function restoreHidden() {
-    pending.current?.abort();
-    setNotice(null);
+    interrupt();
     setView({ ...view, hidden: new Set() });
   }
-  const visibility: Command = {
-    group: "Selection",
-    label: hidden ? "Show selected" : "Hide selected",
-    key: "X",
-    icon: hidden ? Eye : EyeOff,
-    disabled: !selected || (onlyId === view.selected && !hidden),
-    run: () => run({ action: hidden ? "inspect" : "hide", target: "selection" }),
-  };
-  const isolation: Command = {
-    group: "Selection",
-    label: isolated ? "Exit isolation" : "Isolate selected",
-    key: "I",
-    icon: Scan,
-    disabled: !isolated && !selected,
-    run: isolated ? exitIsolation : () => run({ action: "isolate", target: "selection" }),
-  };
-  const displayTools = inPlan ? [colorByClass] : appearance;
-  const commands: Command[] = [
-    ...tabs.map(({ name, icon, key }) => ({
-      group: "Workspace",
-      label: name,
-      key,
-      icon,
-      run: () => show(name),
-    })),
-    {
-      group: "Workspace",
-      label: "Toggle panel",
-      key: "]",
-      icon: PanelLeftClose,
-      run: () => setCollapsed(!collapsed),
+  function changeCut(next: Cut) {
+    pending.current?.abort();
+    if (next.storey !== cut.storey) cameraAction.current = undefined;
+    setCut(next);
+  }
+  const { commands, modes, displayTools, camera, reset, isolation, onlyId } = workspaceCommands({
+    view,
+    inPlan,
+    exploded,
+    collapsed,
+    separable: levels,
+    selected,
+    hidden,
+    camera: active,
+    run,
+    explode: () => {
+      pending.current?.abort();
+      cameraAction.current = selected && !hidden ? "focus" : "fit";
+      setExploded(!exploded);
     },
-    { group: "Workspace", label: "Open IFC", key: "O", icon: FolderOpen, run: openFile },
-    {
-      group: "View",
-      label: inPlan ? "Show 3D model" : "Show 2D floor plan",
-      key: "P",
-      run: () => switchView(!inPlan),
-    },
-    ...modes,
-    ...displayTools,
-    {
-      group: "Selection",
-      label: "Keep selection highlighted",
-      key: "H",
-      icon: Highlighter,
-      disabled: !selected,
-      run: () => run({ action: "highlight", target: "selection" }),
-    },
-    reset,
-    ...camera,
-    {
-      group: "Selection",
-      label: "Focus selected",
-      key: "Z",
-      icon: Focus,
-      disabled: !selected,
-      run: () => run({ action: "focus", target: "selection" }),
-    },
-    visibility,
-    isolation,
-    {
-      group: "Selection",
-      label: "Clear selection",
-      key: "Escape",
-      icon: X,
-      disabled: view.selected === null,
-      run: () => pick(null),
-    },
-  ];
+    setCutaway: mode,
+    switchView,
+    show,
+    setCollapsed,
+    openFile,
+    exitIsolation,
+    clearSelection: () => pick(null),
+  });
   return (
     <>
       <section className="viewport" aria-label="Model view">
@@ -588,53 +373,7 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
               2D
             </button>
           </div>
-          {inPlan && (
-            <div className="mode plan-settings">
-              {floors.length > 0 && (
-                <select
-                  aria-label="Plan storey"
-                  value={cut.storey ?? ""}
-                  onChange={(event) => {
-                    pending.current?.abort();
-                    cameraAction.current = undefined;
-                    setCut({ ...cut, storey: Number(event.currentTarget.value) });
-                  }}
-                >
-                  {floors.map((floor) => (
-                    <option key={floor.id} value={floor.id}>
-                      {storeyName(model, floor.id)}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <label title="Horizontal cut above the storey">
-                Cut
-                <input
-                  type="number"
-                  aria-label="Cut height in metres"
-                  min="0"
-                  step="0.1"
-                  required
-                  defaultValue={cut.height}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") event.currentTarget.blur();
-                  }}
-                  onBlur={(event) => {
-                    const input = event.currentTarget;
-                    if (!input.validity.valid) {
-                      input.value = String(cut.height);
-                      return;
-                    }
-                    if (input.valueAsNumber !== cut.height) {
-                      pending.current?.abort();
-                      setCut({ ...cut, height: input.valueAsNumber });
-                    }
-                  }}
-                />{" "}
-                m
-              </label>
-            </div>
-          )}
+          {inPlan && <PlanSettings model={model} floors={floors} cut={cut} change={changeCut} />}
           {isolated ? (
             <div className="mode isolation-status">
               <Scan />
@@ -763,8 +502,7 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
                 drawableClasses={legend}
                 toggleResults={() => {
                   if (resultsOnly) return exitIsolation();
-                  pending.current?.abort();
-                  setNotice(null);
+                  interrupt();
                   applyResults(report, browsing, true);
                 }}
                 unavailable={unavailable}

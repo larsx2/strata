@@ -6,14 +6,17 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { modelSlug } from "../assistant/chat.ts";
 
-export class ChatGPTLoginRequired extends Error {}
-export class CodexEnvironmentOverride extends Error {}
-
-export class ModelUnavailable extends Error {
-  constructor() {
-    super("No compatible ChatGPT model available");
+export class ChatFailure extends Error {
+  constructor(
+    readonly status: number,
+    message?: string,
+  ) {
+    super(message);
   }
 }
+const loginRequired = () => new ChatFailure(401, "Sign in to Codex with ChatGPT");
+const environmentOverride = () => new ChatFailure(409, "Remove ~/.codex/.env");
+const modelUnavailable = () => new ChatFailure(422, "No compatible ChatGPT model available");
 
 type Model = {
   slug: string;
@@ -31,7 +34,7 @@ function preferredModel(output: string) {
       continue;
     if (!best || model.priority < best.priority) best = model;
   }
-  if (!best) throw new ModelUnavailable();
+  if (!best) throw modelUnavailable();
   return best.slug;
 }
 
@@ -148,8 +151,7 @@ async function run(
     child.stdin.end(input);
     const [code] = await closed;
     signal.throwIfAborted();
-    if (login && (code !== 0 || output.trim() !== "Logged in using ChatGPT"))
-      throw new ChatGPTLoginRequired();
+    if (login && (code !== 0 || output.trim() !== "Logged in using ChatGPT")) throw loginRequired();
     if (code !== 0) throw new Error("Codex unavailable");
     return output;
   } finally {
@@ -166,7 +168,7 @@ export async function runCodex(
 ): Promise<{ model: string; output: string }> {
   signal.throwIfAborted();
   // Codex loads this file before parsing --ignore-user-config, even with an empty env.
-  if (existsSync(join(homedir(), ".codex", ".env"))) throw new CodexEnvironmentOverride();
+  if (existsSync(join(homedir(), ".codex", ".env"))) throw environmentOverride();
   const cwd = await mkdtemp(join(tmpdir(), "strata-chat-"));
   try {
     const account = ["-c", 'cli_auth_credentials_store="file"', "-c", 'model_provider="openai"'];

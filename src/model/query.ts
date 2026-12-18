@@ -47,6 +47,10 @@ export function effectiveFacts(model: IfcModel, id: number, property: string) {
   );
 }
 
+export function isRoomQuery(criteria: Criteria) {
+  return criteria.ifcClass?.trim().toLowerCase() === "ifcspace";
+}
+
 export function namesOf(item: IfcIdentity) {
   const names = item.name ? [item.name] : [];
   if (item.longName) names.push(item.longName);
