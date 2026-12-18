@@ -24,18 +24,26 @@ Open the printed localhost URL in a desktop browser with WebGL 2. The sample hou
 
 ## A 90-second walkthrough
 
+Download the public Nordic office with `sh fixtures/office/fetch.sh nordic` (requires `curl`, `shasum` and Python 3). Open the downloaded IFC file in `fixtures/office/`. You can follow along with ChatGPT or use **Find** to reproduce the comparison offline.
+
+### Ask a question and check the answer
+
+In **Ask**, enable **Investigate** and ask: “Which floor has the most meeting-room area among rooms larger than 20 m²?”
+
+![Ask Strata showing the live ChatGPT investigation beside the Nordic office, with the four qualifying rooms on Level_04 listed under Evidence](docs/assets/ask.png)
+
+ChatGPT chose the lookup. Strata calculated the subtotal from the IFC file. Open **Evidence** to see the four rooms behind the answer. The **63 unassessed** spaces have no confirmed use, so the result is a known subtotal, not a claim about every room.
+
 ### Follow a room from the building to the plan
 
-Select a result and press **P** to switch from 3D to its floor plan. Room **547** stays selected in cyan. The inspector shows its IFC identifier `#54432` and the source of its **27.10 m²** net floor area.
+Select **547 · MEETING** in the answer and press **P**. The room appears in cyan on Level_04. The conversation stays open alongside the inspector, where you can trace **27.10 m²** back to the recorded quantity for `#54432`.
 
-![Level_04 floor plan with meeting room 547 selected in cyan, four matching rooms in the sidebar and the source quantity in the inspector](docs/assets/plan.png)
+![Room 547 selected from Ask’s evidence, highlighted in the Level_04 floor plan and linked to its IFC net area in the inspector](docs/assets/plan.png)
 
 The plan cuts through the building at **1.2 m** by default. Change the storey or cut height to see what intersects the plane. Room areas come from the IFC records, not the outlines.
 
 <details>
-<summary>Reproduce the office comparison</summary>
-
-Download the public Nordic office with `sh fixtures/office/fetch.sh nordic` (requires `curl`, `shasum` and Python 3). Open the downloaded IFC file in `fixtures/office/`.
+<summary>Reproduce the comparison in Find without ChatGPT</summary>
 
 1. Choose **Interior → Find → Rooms → Filters**. Set **Recorded use** to `Meeting`, **Net area above** to `20` and check **Group by storey**. Apply the filters.
 2. Expand **Level_04**. The four qualifying rooms total **94.280387 m²**. Select `#54432` and press **P** to see it in plan.
@@ -57,7 +65,7 @@ Press **E** again to reassemble the house. Right-click an element to isolate or 
 
 Select an element and ask **“What am I looking at?”** Ask can explain the selection or propose a viewer action. It writes its reply before the action runs, so check the result in Find.
 
-For a question like **“Which floor has the most recorded net area in meeting rooms larger than 20 m²?”**, enable **Investigate**. It can look up evidence before answering. Strata calculates the figures locally and links them to the source objects. Check the filters as well as the numbers.
+**Investigate** runs lookups before answering. Check the filters above the evidence: a correct calculation can still answer the wrong question.
 
 <details>
 <summary>Connect ChatGPT and review what gets shared</summary>
