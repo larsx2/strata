@@ -1,69 +1,91 @@
-# Strata
+# <img src="public/favicon.svg" width="32" alt=""> Strata
 
-Strata is an open-source, read-only **IFC4 viewer**. Explore a building in 3D, compare rooms across floors and follow a result back to the record in the original file. You can ask questions through ChatGPT, or do the same investigation with filters and the model tree. No account is needed to use the viewer.
+**Explore IFC4 buildings in 3D and 2D, right in your browser.** Find rooms and building elements, compare floors and inspect the records behind each result. Strata is open source and read-only. No account required. ChatGPT is optional.
 
-[Get started](#get-started) · [90-second walkthrough](#a-90-second-walkthrough) · [Ask](#ask-about-a-model) · [Architecture](docs/architecture.md) · [Limitations](docs/limitations.md) · [Contributing](CONTRIBUTING.md)
+![Strata showing nine meeting rooms highlighted inside the Nordic office in 3D, with floor-by-floor area totals in Find](docs/assets/office.png)
 
-![Strata showing the sample house separated into its roof, walls, kitchen and floor, alongside its IFC hierarchy](docs/assets/house.png)
+**Which floor has the most space in meeting rooms larger than 20 m²?** The nine rooms highlighted in blue meet both criteria. **Level_04** leads with four rooms totaling **94.28 m²** of recorded net area.
 
 ## Get started
 
-From the project root, review [mise.toml](mise.toml) and use [mise](https://mise.jdx.dev/) to install the pinned Bun version:
+Install [mise](https://mise.jdx.dev/), then run:
 
 ```sh
+git clone https://github.com/larsx2/strata.git
+cd strata
+# Review mise.toml before trusting the project.
 mise trust
 mise install
 mise run setup
 mise exec -- bun run dev
 ```
 
-Open the printed localhost URL in a desktop browser with WebGL 2. Strata opens the sample house in **Exterior**. Choose **Interior** to see and pick rooms. **Open IFC** replaces the sample with a local file. The viewer reads one IFC4 STEP file at a time in a browser worker. IFC2x3, IFC4.3, RVT and editing are outside this prototype’s scope.
-
-## Try the viewer
-
-Choose **2D** (or press **P**) for a floor plan. Select a storey and adjust the cut height in metres. Only geometry crossing the plane appears. Room areas come from IFC records, not the outlines. Switch back to **3D** to see the selected object in context.
-
-**Why are there only two rooms if the house has a kitchen?** Choose **All objects** in Find and search for `kitchen`. Select the result. The inspector identifies `#116` as furniture inside the living room, not a third space. In the [source file](fixtures/models/Building-Architecture.ifc), `#86` groups the living room and entry hall under the ground floor. `#119` puts the kitchen inside the living room. Those IDs belong to this file only.
-
-Press **E** to take the house apart and again to reassemble it. Drag to orbit, right-drag to pan and scroll to zoom. Right-click an element to hide or isolate it. **R** restores the view, **?** lists shortcuts and **⌘K / Ctrl+K** searches actions.
+Open the printed localhost URL in a desktop browser with WebGL 2. The sample house opens automatically. Choose **Open IFC** to load your own file. Strata reads one IFC4 STEP file at a time. IFC2x3, IFC4.3 and RVT aren’t supported.
 
 ## A 90-second walkthrough
 
-**Which floor has the most recorded net area in meeting rooms larger than 20 m²?** Download the [Nordic office](specs/004-office.md) first with `sh fixtures/office/fetch.sh nordic` (requires `curl`, `shasum` and Python 3). Open the resulting `.ifc` in `fixtures/office/` and wait for the model to load.
+Download the public Nordic office with `sh fixtures/office/fetch.sh nordic` (requires `curl`, `shasum` and Python 3). Open the downloaded IFC file in `fixtures/office/`. You can follow along with ChatGPT or use **Find** to reproduce the comparison offline.
 
-1. **0–30 s · Filter.** Switch to **Interior**. In **Find → Rooms → Filters**, set **Recorded use** to `Meeting`, **Net area above** to `20` and check **Group by storey**. Apply the filters.
-2. **30–60 s · Compare.** Nine spaces qualify. **Level_04** leads with four rooms totaling **94.280387 m²**. Expand **6 with unknown use** to see which spaces on that floor could not be classified.
-3. **60–90 s · Verify.** Press **S** to separate floors. Select `#54432` on Level_04, inspect its recorded quantity and compare it with the [independent answer key](fixtures/office/expected.json). Reset the view. The filtered IDs and totals stay the same.
+### Ask a question and check the answer
 
-![Nordic office with meeting rooms highlighted and the four Level_04 results listed beside the floor comparison](docs/assets/office.png)
+In **Ask**, enable **Investigate** and ask: “Which floor has the most meeting-room area among rooms larger than 20 m²?”
 
-The answer is about **known quantities**. Of 304 spaces, 63 have unresolved use. Strata does not infer that they are meeting rooms or count missing area as zero. [See the reconciliation](fixtures/office/reconciliation.md).
+![Ask Strata showing the live ChatGPT investigation beside the Nordic office, with the four qualifying rooms on Level_04 listed under Evidence](docs/assets/ask.png)
+
+ChatGPT chose the lookup. Strata calculated the subtotal from the IFC file. Open **Evidence** to see the four rooms behind the answer. The **63 unassessed** spaces have no confirmed use, so the result is a known subtotal, not a claim about every room.
+
+### Follow a room from the building to the plan
+
+Select **547 · MEETING** in the answer and press **P**. The room appears in cyan on Level_04. The conversation stays open alongside the inspector, where you can trace **27.10 m²** back to the recorded quantity for `#54432`.
+
+![Room 547 selected from Ask’s evidence, highlighted in the Level_04 floor plan and linked to its IFC net area in the inspector](docs/assets/plan.png)
+
+The plan cuts through the building at **1.2 m** by default. Change the storey or cut height to see what intersects the plane. Room areas come from the IFC records, not the outlines.
+
+<details>
+<summary>Reproduce the comparison in Find without ChatGPT</summary>
+
+1. Choose **Interior → Find → Rooms → Filters**. Set **Recorded use** to `Meeting`, **Net area above** to `20` and check **Group by storey**. Apply the filters.
+2. Expand **Level_04**. The four qualifying rooms total **94.280387 m²**. Select `#54432` and press **P** to see it in plan.
+3. Check **6 with unknown use**. Across the entire file, 63 of 304 spaces have unresolved use. The ranking covers known quantities only. Strata doesn’t guess how those spaces are used or count missing area as zero.
+
+For a smaller test, open `fixtures/controlled/office.ifc` and repeat the filter. Only `#103` qualifies. `#102` is exactly 20 m² and `#104` has no recorded area.
+
+</details>
+
+### Take the sample house apart
+
+Press **E** to separate the components. Why does the house have a kitchen but only two rooms? Search for `kitchen` in **Find** and select `#116`. The export classifies it as furniture inside the living room, not a third room.
+
+![Exploded view of the sample house showing the roof, walls, kitchen unit and floor separated beside the IFC hierarchy](docs/assets/house.png)
+
+Press **E** again to reassemble the house. Right-click an element to isolate or hide it. **R** resets the view, **?** lists shortcuts and **⌘K / Ctrl+K** opens the command palette.
 
 ## Ask about a model
 
-Install the [Codex CLI](https://developers.openai.com/codex/cli/), run `codex login` and sign in with ChatGPT. The local server needs `codex` on its PATH and the default file-based sign-in. Check with `codex login status`. No API key is required. A static build alone cannot run Ask.
+Select an element and ask **“What am I looking at?”** Ask can explain the selection or propose a viewer action. It writes its reply before the action runs, so check the result in Find.
 
-- **Ask** can explain a selection or propose a viewer action. Try “What am I looking at?” Its text is written before any proposed action runs. Check the result in Find.
-- **Investigate** can look up evidence before answering. Enable it for one question and try the office comparison above. Strata computes the figures locally and links the answer to its source objects. A valid calculation can still use the wrong filter.
+**Investigate** runs lookups before answering. Check the filters above the evidence: a correct calculation can still answer the wrong question.
 
-**Before sending:** review the summary in the composer. Send shares your question, a bounded model summary, up to six previous exchanges and any attached image with OpenAI. Investigate permits up to three further requests with lookup results. The IFC file and mesh buffers stay in the browser. Text and images can reveal sensitive information. Subscription usage applies. [Privacy and security](SECURITY.md) · [Provider requirements](specs/007-provider.md)
+<details>
+<summary>Connect ChatGPT and review what gets shared</summary>
 
-## Try the offices
+Install the [Codex CLI](https://developers.openai.com/codex/cli/), run `codex login` and sign in with ChatGPT. Verify with `codex login status`. The local server needs `codex` on its PATH and the default file-based sign-in. No API key is required. A static build alone cannot run Ask.
 
-For a small boundary case, open the [controlled office](fixtures/controlled/office.ifc) and repeat the filter. Only `#103` qualifies. `#102` is exactly 20 m² and `#104` lacks area evidence. Compare the [design key](fixtures/controlled/KEY.md) with the [Nordic walkthrough](#a-90-second-walkthrough).
+Review the summary in the composer before sending. OpenAI receives your question, a bounded model summary, up to six previous exchanges and any attached image. Investigate allows up to three additional requests with lookup results. The IFC file and mesh buffers stay in the browser, but text and screenshots can disclose sensitive information. Subscription usage applies.
 
-## Try larger IFC4 models
+</details>
 
-Run `mise run fetch-models` with `curl` and `shasum`, then reload and click the filename to switch models. This downloads 11 optional [IFC-Bench exports](fixtures/ifc-bench/files.tsv) (~325 MB) into `fixtures/ifc-bench/models/` and verifies SHA-256. Start with West Riverside Hospital’s architecture or mechanical model. Switching files clears the conversation. The downloads are neither committed nor bundled.
+## More models and checks
 
-## Evaluating the viewer
+Run `mise run fetch-models` with `curl` and `shasum` to download 11 optional IFC-Bench exports (~325 MB) and verify their SHA-256 hashes. Reload and click the filename to switch models. Try West Riverside Hospital’s architecture or mechanical model. Switching files clears the conversation.
 
-`mise run check` runs Oxfmt, Oxlint, type checks, the sample digest check and Vitest. `mise exec -- bun run test:browser` exercises the production viewer with Chrome and Node.js 24.15+ on 24.x or Node 26+. Neither requires ChatGPT.
+`mise run check` runs formatting, lint, types, sample verification and unit tests. `mise exec -- bun run test:browser` exercises the production viewer with Chrome and Node.js 24.15+ on 24.x or Node 26+. Neither requires ChatGPT.
 
-[Evaluation results and commands](docs/evaluations.md) distinguish browser checks, independent IFC comparisons and opt-in live runs. The live set used fixed prompts, not held-out questions. Opening a file does not prove that every shape rendered correctly.
+[Architecture](docs/architecture.md) · [Evaluation results](docs/evaluations.md) · [Limitations](docs/limitations.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-[Product scope](PRD.md) · [Glossary](GLOSSARY.md) · [Specs](specs/) · [Report a vulnerability](SECURITY.md)
+## License and credits
 
-## License
+Strata’s original code is licensed under the [MIT License](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) and [model credits](fixtures/THIRD_PARTY_NOTICES.md).
 
-Strata’s original code is [MIT](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for the site and [fixture credits](fixtures/THIRD_PARTY_NOTICES.md) for evaluation models. The house rendering uses buildingSMART International’s Simple Scene under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Nordic screenshot and answer key adapt [BIM4LCA](specs/004-office.md#get-the-public-exports), © 2024 Nordic Innovation, and are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Both screenshots show Strata’s rendering of unchanged models.
+The house screenshot renders buildingSMART International’s Simple Scene under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The office screenshots and answer key adapt BIM4LCA, © 2024 Nordic Innovation, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). All screenshots show Strata’s rendering of unchanged models.
