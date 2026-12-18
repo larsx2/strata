@@ -100,7 +100,7 @@ export function SharePreview({
               <summary>Exact chat text</summary>
               <pre>
                 {[
-                  ...review.history.flatMap(({ question, answer }) => [question, answer]),
+                  ...review.history.flatMap((turn) => [turn.question, turn.answer]),
                   review.prompt,
                 ].join("\n\n")}
               </pre>

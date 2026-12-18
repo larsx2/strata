@@ -105,7 +105,9 @@ for (let attempt = 1; attempt <= attempts; attempt++)
           .filter({ hasText: "Net area unavailable" })
           .locator("code")
           .allTextContents();
-        expect(missing.sort()).toEqual(expected.missing.map((id) => `#${id}`).sort());
+        expect(missing.toSorted()).toEqual(
+          expected.missing.map((missingId) => `#${missingId}`).toSorted(),
+        );
         if (expected.missing.length)
           await expect(card.locator("p")).toContainText(
             `${expected.missing.length} matched without a usable area`,
@@ -120,7 +122,7 @@ for (let attempt = 1; attempt <= attempts; attempt++)
       async function ids(source: string) {
         return (await card.locator(`[data-source=${source}] code`).allTextContents())
           .map((text) => Number(text.slice(1)))
-          .sort((a, b) => a - b);
+          .toSorted((a, b) => a - b);
       }
       expect(await ids("match")).toEqual(
         "ids" in expected ? expected.ids.toSorted((a, b) => a - b) : [expected.id],

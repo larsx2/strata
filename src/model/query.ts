@@ -16,7 +16,7 @@ export function storeyName(model: IfcModel, id: number | null | undefined) {
 export function floorList(model: IfcModel) {
   return [...model.spatial.values()]
     .filter((item) => item.ifcClass === "IfcBuildingStorey")
-    .sort(
+    .toSorted(
       (a, b) => (model.elevations.get(a.id) ?? Infinity) - (model.elevations.get(b.id) ?? Infinity),
     );
 }

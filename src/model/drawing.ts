@@ -1,6 +1,6 @@
 import { IFCBUILDINGELEMENTPROXY, IFCRELVOIDSELEMENT, type FlatMesh, type IfcAPI } from "web-ifc";
 import type { IFC4 } from "web-ifc";
-import { referenceId } from "./evidence";
+import { getLine, referenceId } from "./evidence";
 import type { IfcModel } from "./reader";
 import { roofAssemblyIds } from "./roof";
 
@@ -75,7 +75,7 @@ export function extractSurfaces(
 
   const openings = new Map<number, number>();
   for (const id of api.GetLineIDsWithType(handle, IFCRELVOIDSELEMENT)) {
-    const relation: IFC4.IfcRelVoidsElement = api.GetLine(handle, id);
+    const relation: IFC4.IfcRelVoidsElement = getLine(api, handle, id);
     const host = referenceId(relation.RelatingBuildingElement);
     if (model.objects.has(host)) openings.set(host, (openings.get(host) ?? 0) + 1);
   }
@@ -88,7 +88,7 @@ export function extractSurfaces(
   api.StreamMeshes(handle, whole, (mesh) => collect(mesh, false));
   api.StreamMeshes(handle, rooms, (mesh) => collect(mesh, false));
 
-  const cuts = [...openings].sort(([, a], [, b]) => a - b).map(([id]) => id);
+  const cuts = [...openings].toSorted(([, a], [, b]) => a - b).map(([id]) => id);
   const waiting = new Set(cuts);
   let remaining = 0;
   for (const count of openings.values()) remaining += count;

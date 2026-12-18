@@ -28,8 +28,16 @@ export function redactSharedText(text: string) {
 
 // Filter property/value pairs together and redact string values before JSON escaping or clipping.
 export function sharedJson(data: unknown) {
-  return JSON.stringify(data, (key, value) => {
-    if (key === "criteria" && value.property && credentialProperty.test(value.property)) return "…";
+  return JSON.stringify(data, (key, value: unknown) => {
+    if (
+      key === "criteria" &&
+      typeof value === "object" &&
+      value !== null &&
+      "property" in value &&
+      typeof value.property === "string" &&
+      credentialProperty.test(value.property)
+    )
+      return "…";
     return typeof value === "string" ? redactSharedText(value) : value;
   });
 }

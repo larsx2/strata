@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import * as S from "effect/Schema";
 import { modelSlug } from "../assistant/chat.ts";
 
 export class ChatFailure extends Error {
@@ -18,15 +19,23 @@ const loginRequired = () => new ChatFailure(401, "Sign in to Codex with ChatGPT"
 const environmentOverride = () => new ChatFailure(409, "Remove ~/.codex/.env");
 const modelUnavailable = () => new ChatFailure(422, "No compatible ChatGPT model available");
 
-type Model = {
-  slug: string;
-  visibility: string;
-  priority: number;
-  input_modalities: string[];
-};
+const ModelList = S.fromJsonString(
+  S.Struct({
+    models: S.Array(
+      S.Struct({
+        slug: S.String,
+        visibility: S.String,
+        priority: S.Number,
+        input_modalities: S.optionalKey(S.NullOr(S.Array(S.String))),
+      }),
+    ),
+  }),
+);
+type Model = (typeof ModelList.Type)["models"][number];
+const decodeModels = S.decodeUnknownSync(ModelList);
 
 function preferredModel(output: string) {
-  const { models }: { models: Model[] } = JSON.parse(output);
+  const { models } = decodeModels(output);
   let best: Model | undefined;
   for (const model of models) {
     if (model.visibility !== "list" || !modelSlug.test(model.slug)) continue;
@@ -146,7 +155,7 @@ async function run(
   });
   signal.addEventListener("abort", stop, { once: true });
   try {
-    const closed = once(child, "close");
+    const closed: Promise<unknown[]> = once(child, "close");
     child.stdin.once("error", stop);
     child.stdin.end(input);
     const [code] = await closed;

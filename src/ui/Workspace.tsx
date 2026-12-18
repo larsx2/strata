@@ -6,24 +6,16 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  ChevronLeft,
-  CircleHelp,
-  EyeOff,
-  Info,
-  PanelLeftClose,
-  RotateCcw,
-  Scan,
-} from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { canSeparate, dispatch, initialView, type Outcome } from "../assistant/dispatch";
 import { modelContext } from "../assistant/context";
 import type { Intent } from "../model/contract";
 import type { Drawing } from "../model/drawing.worker";
 import { floorList, query, type Report } from "../model/query";
 import type { Cut } from "../model/section.worker";
-import { defaultPlanCut, PlanCanvas, PlanSettings, useSection } from "./FloorPlan";
+import { defaultPlanCut, PlanCanvas, useSection } from "./FloorPlan";
 import type { PlanViewport } from "../viewer/plan";
-import { classColor, createViewport, type Viewport } from "../viewer/viewport";
+import { createViewport, type Viewport } from "../viewer/viewport";
 import { Results } from "./Records";
 import { label, metres } from "./record-format";
 import { Inspector } from "./Inspector";
@@ -35,7 +27,9 @@ import { Assistant, type ActionResult } from "./Assistant";
 import { Commands } from "./Commands";
 import { drawableClasses } from "./drawable";
 import { Notice } from "./Notice";
-import { tabs, workspaceCommands, type Control, type Tab } from "./workspace-commands";
+import { workspaceCommands, type Tab } from "./workspace-commands";
+import { ViewControls } from "./ViewControls";
+import { Rail } from "./Rail";
 import "./workspace.css";
 
 const roomClasses = new Set(["IfcSpace"]);
@@ -43,32 +37,6 @@ const compactLayout = matchMedia("(max-width: 1100px)");
 function watchLayout(update: () => void) {
   compactLayout.addEventListener("change", update);
   return () => compactLayout.removeEventListener("change", update);
-}
-
-function tool({
-  label,
-  key,
-  run,
-  disabled,
-  disabledReason,
-  icon: Icon,
-  pressed,
-  description,
-}: Control) {
-  const reason = disabled ? disabledReason : undefined;
-  return (
-    <span key={label} title={reason ? `${label}: ${reason}` : `${description ?? label} (${key})`}>
-      <button
-        aria-label={label}
-        aria-description={reason}
-        aria-pressed={pressed}
-        disabled={disabled}
-        onClick={run}
-      >
-        {Icon && <Icon />}
-      </button>
-    </span>
-  );
 }
 
 export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: () => void }) {
@@ -98,7 +66,7 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
   const [modal, setModal] = useState<"palette" | "help" | null>(null);
   const [failed, setFailed] = useState(false);
   const classes = useMemo(
-    () => [...new Set(Array.from(model.objects.values(), (i) => i.ifcClass))].sort(),
+    () => [...new Set(Array.from(model.objects.values(), (i) => i.ifcClass))].toSorted(),
     [model],
   );
   const [{ report: requested, browsing }, setResults] = useState(() => ({
@@ -203,16 +171,16 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
       results.ids.some((id) => drawable.has(id) && !view.hidden.has(id))
     );
   }
-  function applyResults(next: Report, browsing: boolean, isolate = resultsOnly) {
-    setResults({ report: next, browsing });
+  function applyResults(next: Report, fromBrowse: boolean, isolate = resultsOnly) {
+    setResults({ report: next, browsing: fromBrowse });
     const matches = new Set(next.ids.length === model.objects.size ? [] : next.ids);
-    const active = isolate && canIsolate(next);
-    setResultsOnly(active);
+    const isolating = isolate && canIsolate(next);
+    setResultsOnly(isolating);
     setView({
       ...view,
       selected:
-        active && view.selected !== null && !matches.has(view.selected) ? null : view.selected,
-      isolated: active ? matches : resultsOnly ? null : view.isolated,
+        isolating && view.selected !== null && !matches.has(view.selected) ? null : view.selected,
+      isolated: isolating ? matches : resultsOnly ? null : view.isolated,
       highlighted: next.issue ? view.highlighted : matches,
     });
   }
@@ -293,7 +261,7 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
     if (next.storey !== cut.storey) cameraAction.current = undefined;
     setCut(next);
   }
-  const { commands, modes, displayTools, camera, reset, isolation, onlyId } = workspaceCommands({
+  const controls = workspaceCommands({
     view,
     inPlan,
     exploded,
@@ -316,6 +284,7 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
     exitIsolation,
     clearSelection: () => pick(null),
   });
+  const { commands, isolation } = controls;
   return (
     <>
       <section className="viewport" aria-label="Model view">
@@ -364,76 +333,21 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
             )}
           </div>
         )}
-        <div className="view-controls">
-          <div className="mode" role="group" aria-label="Projection">
-            <button aria-pressed={!inPlan} title="3D model (P)" onClick={() => switchView(false)}>
-              3D
-            </button>
-            <button aria-pressed={inPlan} title="Floor plan (P)" onClick={() => switchView(true)}>
-              2D
-            </button>
-          </div>
-          {inPlan && <PlanSettings model={model} floors={floors} cut={cut} change={changeCut} />}
-          {isolated ? (
-            <div className="mode isolation-status">
-              <Scan />
-              <span role="status">
-                {onlyId !== undefined
-                  ? `Only ${label(model, onlyId)}`
-                  : `${isolated.size} isolated`}
-              </span>
-              <button onClick={exitIsolation} title="Return to the previous visibility (I)">
-                Exit isolation
-              </button>
-            </div>
-          ) : (
-            modes.length > 0 && (
-              <div className="mode" role="group" aria-label="Building view">
-                {modes.map(({ label, key, icon: Icon, run, pressed, description }) => (
-                  <button
-                    key={label}
-                    title={`${description} (${key})`}
-                    aria-pressed={pressed}
-                    onClick={run}
-                  >
-                    {Icon && <Icon />}
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )
-          )}
-          {!isolated && view.hidden.size > 0 && (
-            <button className="restore-hidden" onClick={restoreHidden}>
-              <EyeOff /> {view.hidden.size} hidden <span>Show all</span>
-            </button>
-          )}
-        </div>
-        {drawing.pending.length > 0 && (
-          <p className="drawing-status" role="status">
-            Drawing {drawing.pending.length} more elements…
-          </p>
-        )}
-        <div className="display-tools">{displayTools.map(tool)}</div>
-        {view.colored && (
-          <div className="legend" aria-label="IFC class colors">
-            {legend.map((c) => (
-              <div key={c}>
-                <i style={{ backgroundColor: classColor(c) }} />
-                {c}
-              </div>
-            ))}
-          </div>
-        )}
-        <button
-          className="reset-view"
-          title="Restore visibility, display and camera (R)"
-          aria-keyshortcuts="R"
-          onClick={reset.run}
-        >
-          <RotateCcw /> {reset.label}
-        </button>
-        <div className="camera">{camera.map(tool)}</div>
+        <ViewControls
+          model={model}
+          floors={floors}
+          cut={cut}
+          changeCut={changeCut}
+          inPlan={inPlan}
+          switchView={switchView}
+          isolated={isolated}
+          exitIsolation={exitIsolation}
+          hiddenCount={view.hidden.size}
+          restoreHidden={restoreHidden}
+          drawingCount={drawing.pending.length}
+          legend={view.colored ? legend : null}
+          controls={controls}
+        />
       </section>
       <aside className="workspace-pane" hidden={collapsed || detailsTab}>
         {tab !== "Ask" && (
@@ -481,7 +395,10 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
             <div
               className="panel"
               onContextMenu={(event) => {
-                const row = (event.target as HTMLElement).closest<HTMLElement>("[data-element]");
+                const row =
+                  event.target instanceof Element
+                    ? event.target.closest<HTMLElement>("[data-element]")
+                    : null;
                 if (!row) return;
                 event.preventDefault();
                 const rect = row.getBoundingClientRect();
@@ -526,47 +443,19 @@ export function Workspace({ drawing, openFile }: { drawing: Drawing; openFile: (
           toggleIsolation={isolation.run}
         />
       )}
-      <nav aria-label="Workspace" className="rail">
-        {tabs.map(({ name, icon: Icon, key }) => (
-          <button
-            key={name}
-            aria-keyshortcuts={key}
-            aria-label={name}
-            aria-pressed={!collapsed && !detailsTab && tab === name}
-            onClick={() => show(name)}
-          >
-            <Icon />
-            <span>
-              {name} <kbd>{key}</kbd>
-            </span>
-          </button>
-        ))}
-        {compact && view.selected !== null && (
-          <button
-            aria-label="Element details"
-            aria-pressed={detailsTab && !collapsed}
-            onClick={showDetails}
-          >
-            <Info />
-            <span>Details</span>
-          </button>
-        )}
-        <button
-          className="rail-help"
-          aria-label="Keyboard shortcuts"
-          title="Keyboard shortcuts (?)"
-          onClick={() => setModal("help")}
-        >
-          <CircleHelp />
-        </button>
-        <button
-          aria-label={collapsed ? "Expand panel" : "Hide panel"}
-          title="Toggle panel (])"
-          onClick={() => setCollapsed(!collapsed)}
-        >
-          <PanelLeftClose />
-        </button>
-      </nav>
+      <Rail
+        tab={tab}
+        open={!collapsed && !detailsTab}
+        show={show}
+        details={
+          compact && view.selected !== null
+            ? { open: detailsTab && !collapsed, show: showDetails }
+            : null
+        }
+        help={() => setModal("help")}
+        collapsed={collapsed}
+        setCollapsed={setCollapsed}
+      />
       {menu && (
         <ElementMenu
           target={menu}

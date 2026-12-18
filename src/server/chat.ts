@@ -27,8 +27,9 @@ const schema = JSON.stringify({
     intent: { type: ["string", "null"] },
   },
 });
+const intentJson = S.NullOr(S.fromJsonString(S.Unknown));
 const decodeOutput = S.decodeUnknownSync(
-  S.Struct({ answer: S.String, intent: S.NullOr(S.String) }),
+  S.fromJsonString(S.Struct({ answer: S.String, intent: intentJson })),
   { onExcessProperty: "error" },
 );
 
@@ -106,17 +107,19 @@ const investigationSchema = JSON.stringify({
   },
 });
 const decodeInvestigationOutput = S.decodeUnknownSync(
-  S.Struct({
-    answer: S.String,
-    intent: S.NullOr(S.String),
-    claim: S.NullOr(
-      S.Struct({
-        read: S.Number,
-        metric: S.String,
-        storeyId: S.NullOr(S.Number),
-      }),
-    ),
-  }),
+  S.fromJsonString(
+    S.Struct({
+      answer: S.String,
+      intent: intentJson,
+      claim: S.NullOr(
+        S.Struct({
+          read: S.Number,
+          metric: S.String,
+          storeyId: S.NullOr(S.Number),
+        }),
+      ),
+    }),
+  ),
   { onExcessProperty: "error" },
 );
 
@@ -134,10 +137,10 @@ async function investigate(request: ChatRequest, signal: AbortSignal): Promise<C
     signal,
   );
   signal.throwIfAborted();
-  const { answer, intent, claim } = decodeInvestigationOutput(JSON.parse(output));
+  const { answer, intent, claim } = decodeInvestigationOutput(output);
   // Codex's strict schema needs null for unused fields; the browser contract omits them.
   const reply: Record<string, unknown> = { answer, model };
-  if (intent !== null) reply.intent = JSON.parse(intent);
+  if (intent !== null) reply.intent = intent;
   if (claim !== null) {
     const { storeyId, ...bound } = claim;
     reply.claim = storeyId === null ? bound : { ...bound, storeyId };
@@ -158,6 +161,6 @@ export async function answerChat(request: ChatRequest, signal: AbortSignal): Pro
     signal,
   );
   signal.throwIfAborted();
-  const { answer, intent } = decodeOutput(JSON.parse(output));
-  return parseChatReply(intent === null ? { answer } : { answer, intent: JSON.parse(intent) });
+  const { answer, intent } = decodeOutput(output);
+  return parseChatReply(intent === null ? { answer } : { answer, intent });
 }

@@ -310,7 +310,7 @@ test("paste, drop and choose screenshots without uploading on attach", async ({ 
   await remove.click();
   for (const type of ["drop", "paste"] as const) {
     await input.evaluate(
-      (element, { type, base64 }) => {
+      (element, { type: event, base64 }) => {
         const files = new DataTransfer();
         files.items.add(
           new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], "image.png", {
@@ -318,9 +318,9 @@ test("paste, drop and choose screenshots without uploading on attach", async ({ 
           }),
         );
         element.dispatchEvent(
-          type === "paste"
-            ? new ClipboardEvent(type, { bubbles: true, clipboardData: files })
-            : new DragEvent(type, { bubbles: true, dataTransfer: files }),
+          event === "paste"
+            ? new ClipboardEvent(event, { bubbles: true, clipboardData: files })
+            : new DragEvent(event, { bubbles: true, dataTransfer: files }),
         );
       },
       { type, base64: png.toString("base64") },
@@ -829,7 +829,7 @@ if (process.env.STRATA_OFFICE === "1")
     await expect(leader).toContainText("4 matches, 6 with unknown use");
     const leading = leader.locator(".level-body > .room code");
     await expect(leading).toHaveCount(4);
-    expect((await leading.allTextContents()).sort()).toEqual([
+    expect((await leading.allTextContents()).toSorted()).toEqual([
       "#54266",
       "#54277",
       "#54432",
@@ -858,8 +858,8 @@ if (process.env.STRATA_OFFICE === "1")
     await page.getByLabel("Net area above").fill("20");
     await page.getByRole("button", { name: "Apply filters" }).click();
     const ids = async () =>
-      (await page.locator(".matches [data-match=true] code").allTextContents()).sort();
-    const expected = key.matches.map((m: { id: number }) => `#${m.id}`).sort();
+      (await page.locator(".matches [data-match=true] code").allTextContents()).toSorted();
+    const expected = key.matches.map((m: { id: number }) => `#${m.id}`).toSorted();
     expect(await ids()).toEqual(expected);
     await ask(page, "Show meeting rooms over 20 m²");
     await expect(page.getByRole("log")).toContainText("204.894491 m²");

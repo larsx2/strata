@@ -25,7 +25,7 @@ test("unassigned, cyclic and dangling branches remain reachable once, including 
     rows
       .slice(1)
       .map((row) => row.item!.id)
-      .sort((a, b) => a - b),
+      .toSorted((a, b) => a - b),
   ).toEqual([1, 2, 3, 4, 5, 6]);
   expect(tree.byId.get(1)?.parent?.item?.id).toBe(2);
   expect(visibleRows(tree, new Set())).toEqual([rows[0]]);

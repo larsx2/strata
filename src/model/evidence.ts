@@ -11,6 +11,13 @@ import {
 import { readUnits } from "./evidence-units";
 import type { IfcModel, NetFloorArea, PropertyFact } from "./reader";
 
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
+export function getLine<T = IfcLineObject | undefined>(api: IfcAPI, model: number, id: number): T {
+  // web-ifc types every record as any; callers state the record type or narrow it with instanceof.
+  // oxlint-disable-next-line typescript/no-unsafe-return
+  return api.GetLine(model, id);
+}
+
 export function referenceId(ref: Handle<unknown> | IfcLineObject): number {
   return "value" in ref ? ref.value : ref.expressID;
 }
@@ -26,8 +33,8 @@ function definitionIds(definition: IFC4.IfcPropertySetDefinitionSelect): number[
 function classifiedMeetings(api: IfcAPI, model: number) {
   const meetings = new Set<number>();
   for (const id of api.GetLineIDsWithType(model, IFCRELASSOCIATESCLASSIFICATION)) {
-    const relation: IFC4.IfcRelAssociatesClassification = api.GetLine(model, id);
-    const entry = api.GetLine(model, referenceId(relation.RelatingClassification));
+    const relation: IFC4.IfcRelAssociatesClassification = getLine(api, model, id);
+    const entry = getLine(api, model, referenceId(relation.RelatingClassification));
     if (
       !(entry instanceof IFC4.IfcClassificationReference) ||
       entry.Identification?.value !== "21-04" ||
@@ -35,7 +42,7 @@ function classifiedMeetings(api: IfcAPI, model: number) {
       !entry.ReferencedSource
     )
       continue;
-    const source = api.GetLine(model, referenceId(entry.ReferencedSource));
+    const source = getLine(api, model, referenceId(entry.ReferencedSource));
     if (!(source instanceof IFC4.IfcClassification) || source.Name.value !== "RAVA3Pro tilatyypit")
       continue;
     for (const ref of relation.RelatedObjects) meetings.add(referenceId(ref));
@@ -70,11 +77,11 @@ export function readEvidence(
   const uses = new Map<number, string[]>();
 
   function lookup(ref: Handle<unknown> | IfcLineObject): IfcLineObject {
-    const record = api.GetLine(model, referenceId(ref));
+    const record = getLine(api, model, referenceId(ref));
     if (!record) throw new Error("Missing evidence record");
     return record;
   }
-  const units = readUnits(api.GetLine(model, projectId), lookup);
+  const units = readUnits(getLine(api, model, projectId), lookup);
 
   // A small STEP file can assign every list value to thousands of products.
   let remainingAssignments = 5_000_000;
@@ -127,7 +134,7 @@ export function readEvidence(
   type Related = readonly (Handle<unknown> | IfcLineObject)[];
 
   function definition(setId: number) {
-    const set = api.GetLine(model, setId);
+    const set = getLine(api, model, setId);
     if (!set) throw new Error("Missing property definition");
     return set;
   }
@@ -181,7 +188,7 @@ export function readEvidence(
   }
 
   for (const id of api.GetLineIDsWithType(model, IFCRELDEFINESBYPROPERTIES)) {
-    const relation: IFC4.IfcRelDefinesByProperties = api.GetLine(model, id);
+    const relation: IFC4.IfcRelDefinesByProperties = getLine(api, model, id);
     for (const setId of definitionIds(relation.RelatingPropertyDefinition)) {
       const set = definition(setId);
       if (set instanceof IFC4.IfcPropertySet)
@@ -194,7 +201,7 @@ export function readEvidence(
     }
   }
   for (const id of api.GetLineIDsWithType(model, IFCRELDEFINESBYTYPE)) {
-    const relation: IFC4.IfcRelDefinesByType = api.GetLine(model, id);
+    const relation: IFC4.IfcRelDefinesByType = getLine(api, model, id);
     const type = lookup(relation.RelatingType);
     if (!(type instanceof IFC4.IfcTypeObject) || !type.HasPropertySets) continue;
     for (const ref of type.HasPropertySets) {
@@ -207,8 +214,8 @@ export function readEvidence(
   // Direct occurrence associations only. A layer set is not a single material.
   const materials = new Map<number, string[]>();
   for (const id of api.GetLineIDsWithType(model, IFCRELASSOCIATESMATERIAL)) {
-    const relation: IFC4.IfcRelAssociatesMaterial = api.GetLine(model, id);
-    const material = api.GetLine(model, referenceId(relation.RelatingMaterial));
+    const relation: IFC4.IfcRelAssociatesMaterial = getLine(api, model, id);
+    const material = getLine(api, model, referenceId(relation.RelatingMaterial));
     if (!(material instanceof IFC4.IfcMaterial) || !material.Name?.value) continue;
     for (const ref of relation.RelatedObjects) {
       const object = referenceId(ref);

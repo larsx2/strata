@@ -7,7 +7,7 @@ import {
   IFCRELCONTAINEDINSPATIALSTRUCTURE,
   IFCRELNESTS,
 } from "web-ifc";
-import { readEvidence, referenceId } from "./evidence";
+import { getLine, readEvidence, referenceId } from "./evidence";
 
 export interface IfcIdentity {
   readonly id: number;
@@ -159,7 +159,7 @@ function readIdentities(api: IfcAPI, model: number) {
   const spatial = new Map<number, IfcIdentity>();
   const elevations = new Map<number, number>();
   for (const id of api.GetLineIDsWithType(model, IFCPRODUCT, true)) {
-    const record: IFC4.IfcProduct = api.GetLine(model, id);
+    const record: IFC4.IfcProduct = getLine(api, model, id);
     const type = api.GetNameFromTypeCode(record.type);
     const name = record.Name?.value ?? null;
     const longName = record instanceof IFC4.IfcSpace ? record.LongName?.value : null;
@@ -179,8 +179,9 @@ function readIdentities(api: IfcAPI, model: number) {
       spatial.set(id, identity);
     }
     if (record instanceof IFC4.IfcBuildingStorey && record.Elevation) {
-      const elevation: number = record.Elevation.value;
-      if (Number.isFinite(elevation)) elevations.set(id, elevation);
+      const elevation: unknown = record.Elevation.value;
+      if (typeof elevation === "number" && Number.isFinite(elevation))
+        elevations.set(id, elevation);
     }
   }
   return { objects, spatial, elevations };
@@ -192,7 +193,11 @@ function readLocations(api: IfcAPI, model: number, objects: IfcModel["objects"])
   const enclosing = new Map<number, number>();
   for (const kind of [IFCRELAGGREGATES, IFCRELNESTS]) {
     for (const relationshipId of api.GetLineIDsWithType(model, kind)) {
-      const relation: IFC4.IfcRelAggregates | IFC4.IfcRelNests = api.GetLine(model, relationshipId);
+      const relation: IFC4.IfcRelAggregates | IFC4.IfcRelNests = getLine(
+        api,
+        model,
+        relationshipId,
+      );
       const parentId = referenceId(relation.RelatingObject);
       const parent = objects.get(parentId);
       if (!parent && !api.GetLineType(model, parentId)) throw new IfcReadError("unreadable");
@@ -216,7 +221,7 @@ function readLocations(api: IfcAPI, model: number, objects: IfcModel["objects"])
   }
 
   for (const relationshipId of api.GetLineIDsWithType(model, IFCRELCONTAINEDINSPATIALSTRUCTURE)) {
-    const relation: IFC4.IfcRelContainedInSpatialStructure = api.GetLine(model, relationshipId);
+    const relation: IFC4.IfcRelContainedInSpatialStructure = getLine(api, model, relationshipId);
     const container = referenceId(relation.RelatingStructure);
     const parent = objects.get(container);
     if (!parent) throw new IfcReadError("unreadable");

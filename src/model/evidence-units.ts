@@ -49,6 +49,7 @@ function symbol(unit: IfcLineObject): string | undefined {
   if (unit instanceof IFC4.IfcMonetaryUnit) return unit.Currency.value;
   if (unit instanceof IFC4.IfcDerivedUnit)
     return unit.UserDefinedType?.value ?? token(unit.UnitType);
+  return undefined;
 }
 
 type Lookup = (ref: Handle<unknown> | IfcLineObject) => IfcLineObject;
@@ -67,7 +68,7 @@ function inMetres(value: number, unit: IfcLineObject, lookup: Lookup, dimension:
       if (dimension === 1) return null;
       throw new Error("Missing conversion factor");
     }
-    const scale = factor.ValueComponent.value;
+    const scale: unknown = factor.ValueComponent.value;
     if (typeof scale !== "number" || !Number.isFinite(scale) || scale <= 0) return null;
     value *= scale;
     unit = lookup(factor.UnitComponent);
@@ -107,12 +108,13 @@ export function readUnits(project: IFC4.IfcProject, lookup: Lookup) {
       .replace(/^IFC(?:POSITIVE|NONNEGATIVE)?/, "")
       .replace(/MEASURE$/, "UNIT");
     const unit = defaults.get(kind);
-    if (unit) return symbol(unit);
+    return unit && symbol(unit);
   }
 
   function area(quantity: IFC4.IfcQuantityArea) {
-    const value: number = quantity.AreaValue.value;
-    if (!Number.isFinite(value)) throw new Error("Invalid net floor area");
+    const value: unknown = quantity.AreaValue.value;
+    if (typeof value !== "number" || !Number.isFinite(value))
+      throw new Error("Invalid net floor area");
     const record = quantity.Unit ? lookup(quantity.Unit) : defaults.get("AREAUNIT");
     if (!record) return { value, unit: null, squareMetres: null };
     if (!(record instanceof IFC4.IfcNamedUnit) || token(record.UnitType) !== "AREAUNIT")

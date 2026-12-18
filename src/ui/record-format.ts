@@ -18,4 +18,5 @@ export function metric(model: IfcModel, id: number, property?: string, method?: 
         .join(", ") || `${property} unavailable`
     );
   if (model.objects.get(id)?.ifcClass === "IfcSpace") return areaText(areaOf(model, id, method));
+  return undefined;
 }

@@ -43,8 +43,8 @@ test("Nordic office: strict meeting-room area query returns the exact occurrence
   await results(page);
   const rows = page.locator(".matches [data-match=true] code");
   await expect(rows).toHaveCount(office.matches.length);
-  expect((await rows.allTextContents()).sort()).toEqual(
-    office.matches.map(({ id }) => `#${id}`).sort(),
+  expect((await rows.allTextContents()).toSorted()).toEqual(
+    office.matches.map(({ id }) => `#${id}`).toSorted(),
   );
 });
 

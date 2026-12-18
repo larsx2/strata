@@ -263,7 +263,7 @@ export function Attachments({
           >
             <X />
           </button>
-          <img src={image} alt="Attached image" draggable={false} />
+          <img src={image} alt="Attachment" draggable={false} />
         </dialog>
       )}
     </>

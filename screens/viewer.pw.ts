@@ -259,8 +259,8 @@ async function highlightedPixels(page: Page) {
   const { x, y, width, height } = (await page.locator("canvas").boundingBox())!;
   const clip = { x: x + 100, y: y + 150, width: width - 200, height: height - 350 };
   const png = (await page.screenshot({ clip })).toString("base64");
-  return page.evaluate(async (png) => {
-    const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0));
+  return page.evaluate(async (encoded) => {
+    const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
     const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
     const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
     context.drawImage(image, 0, 0);
@@ -314,11 +314,11 @@ test("a building appears before its slow walls, which then join the same view", 
   await expect(status).toBeHidden({ timeout: 20000 });
   await expect(page.getByRole("button", { name: "Preview image" })).toBeVisible();
   const seen = await page.evaluate(
-    () => (window as unknown as { seen: Record<string, number> }).seen,
+    () => (window as unknown as { seen: Partial<Record<string, number>> }).seen,
   );
   expect(seen.undrawable).toBeUndefined();
-  expect(seen.image).toBeGreaterThanOrEqual(seen.complete!);
-  expect(await canvas!.evaluate((element) => element.isConnected)).toBe(true);
+  expect(seen.image).toBeGreaterThanOrEqual(seen.complete ?? Infinity);
+  expect(await canvas.evaluate((element) => element.isConnected)).toBe(true);
   for (const extent of ["120 m", "3 m", "0.5 m"]) await expect(selection).toContainText(extent);
   await expect.poll(() => highlightedPixels(page)).toBeGreaterThan(200);
   expect(errors).toEqual([]);

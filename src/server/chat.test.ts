@@ -217,7 +217,7 @@ test("the browser accepts one read, one claim bound to a completed read, or an a
   };
   const area = { ...leaders, claim: { read: 3, metric: "area" } };
   await expect(reply(area, last)).resolves.toEqual(area);
-  for (const body of [
+  for (const invalidReply of [
     { ...leaders, intent: named.intent },
     { ...named, intent: { action: "focus", criteria: { name: "Lobby" } } },
     { ...named, intent: { action: "reset" } },
@@ -238,7 +238,7 @@ test("the browser accepts one read, one claim bound to a completed read, or an a
     { ...leaders, answer: " " },
     { ...leaders, tool: "shell" },
   ])
-    await expect(reply(body)).rejects.toThrow(/unavailable/i);
+    await expect(reply(invalidReply)).rejects.toThrow(/unavailable/i);
   // No fourth read, no claim before a read, and standard chat stays claim- and model-free.
   await expect(reply(named, last)).rejects.toThrow(/unavailable/i);
   await expect(reply(leaders, first)).rejects.toThrow(/unavailable/i);
@@ -485,14 +485,16 @@ test("does not invoke Codex if its own dotenv could override the clean environme
   await mkdir(join(dir, ".codex"));
   await writeFile(join(dir, ".codex", ".env"), "");
   home.mockReturnValueOnce(dir);
-  await expect(answerChat(request, new AbortController().signal)).rejects.toThrow();
+  await expect(answerChat(request, new AbortController().signal)).rejects.toThrow(
+    "Remove ~/.codex/.env",
+  );
   expect(cli).not.toHaveBeenCalled();
 });
 
 test("only a ChatGPT login unlocks stdin; isolates prompts and deletes the temporary image", async () => {
   const signal = new AbortController().signal;
   const login = processReply("", "API key configured - masked");
-  await expect(answerChat(request, signal)).rejects.toThrow();
+  await expect(answerChat(request, signal)).rejects.toThrow("Sign in to Codex with ChatGPT");
   expect(cli).toHaveBeenCalledTimes(1);
   expect(login.stdin.read()).toBeNull();
   signedIn();
@@ -581,7 +583,9 @@ test("checks origin, consent, shape, image contents and limits before Codex, and
 }) => {
   const provider = vi.fn<typeof answerChat>(answerChat);
   const middleware = chatMiddleware(provider);
-  const server = createServer((req, res) => middleware(req, res, () => res.writeHead(404).end()));
+  const server = createServer((req, res) => {
+    void middleware(req, res, () => res.writeHead(404).end());
+  });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   onTestFinished(() => {

@@ -19,5 +19,5 @@ export function drawableClasses({ model, parts, pending }: Drawing) {
   // A class such as IfcSlab can contain both roofs and ordinary floors.
   for (const type of otherClasses) roofClasses.delete(type);
   if (!hasInterior) roofClasses.clear();
-  return { drawable, legend: [...legend].sort(), roofClasses };
+  return { drawable, legend: [...legend].toSorted(), roofClasses };
 }

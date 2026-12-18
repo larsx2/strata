@@ -218,16 +218,21 @@ export function Find({
   }, [criteria]);
   const types = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const { ifcClass } of model.objects.values())
-      counts.set(ifcClass, (counts.get(ifcClass) ?? 0) + 1);
-    const known = shortcuts
+    for (const item of model.objects.values())
+      counts.set(item.ifcClass, (counts.get(item.ifcClass) ?? 0) + 1);
+    const known: {
+      type: string;
+      title: string;
+      icon: ReturnType<typeof classIcon>;
+      count: number;
+    }[] = shortcuts
       .filter(([type]) => counts.has(type))
       .map(([type, title]) => {
         const count = counts.get(type)!;
         counts.delete(type);
         return {
-          type: String(type),
-          title: String(title),
+          type,
+          title,
           icon: classIcon(type),
           count,
         };
@@ -245,7 +250,7 @@ export function Find({
     return known;
   }, [model, classes]);
   const cards = types.slice(0, 6);
-  const active = types.find((card) => card.type === ifcClass);
+  const active = types.find((option) => option.type === ifcClass);
   if (!allClasses && active && !cards.includes(active)) cards[5] = active;
   const namedType = ids.length > 0 && shortcuts.some(([type]) => type === ifcClass);
 
@@ -276,9 +281,9 @@ export function Find({
     );
   }
 
-  function browse(ifcClass: string, source: "browse" | "isolate-class" = "browse") {
+  function browse(type: string, source: "browse" | "isolate-class" = "browse") {
     filters.current!.open = false;
-    run({ action: "list", criteria: { ifcClass } }, source);
+    run({ action: "list", criteria: { ifcClass: type } }, source);
   }
   function apply(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();

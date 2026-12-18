@@ -113,7 +113,7 @@ test("matches distinct space IDs, not labels, order or repeated references", asy
   const result = spacesOnStorey(await readIfc(encode(sameName)), 45);
   expect(result.status).toBe("found");
   if (result.status !== "found") return;
-  expect(result.spaces.map((space) => space.id).sort((a, b) => a - b)).toEqual([85, 135]);
+  expect(result.spaces.map((space) => space.id).toSorted((a, b) => a - b)).toEqual([85, 135]);
   expect(result.spaces.map((space) => space.name)).toEqual(["living room", "living room"]);
 });
 

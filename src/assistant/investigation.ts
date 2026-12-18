@@ -59,10 +59,10 @@ function read(
 
 // Share only bounded summaries. All occurrence sets and ranking decisions stay in the browser.
 function summary(model: IfcModel, result: Read, index: number) {
-  const read = index + 1;
+  const position = index + 1;
   if (result.kind === "inspect")
     return {
-      read,
+      read: position,
       action: "inspect",
       id: result.id,
       area: result.area,
@@ -70,7 +70,7 @@ function summary(model: IfcModel, result: Read, index: number) {
     };
   const { levels, leaders, report } = result.comparison;
   return {
-    read,
+    read: position,
     action: "list",
     count: report.ids.length,
     netAreaM2: report.total,

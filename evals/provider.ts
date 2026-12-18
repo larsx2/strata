@@ -17,7 +17,7 @@ function revisions() {
   const app = createHash("sha256").update(readFileSync(join(root, "bun.lock")));
   const src = join(root, "src");
   const files = readdirSync(src, { recursive: true, encoding: "utf8" });
-  for (const file of files.sort((a, b) => a.localeCompare(b, "en"))) {
+  for (const file of files.toSorted((a, b) => a.localeCompare(b, "en"))) {
     if (/\.(tsx?|css)$/.test(file)) app.update(file).update(readFileSync(join(src, file)));
   }
   return {

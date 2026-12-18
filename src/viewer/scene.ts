@@ -147,7 +147,7 @@ export function buildScene({ parts, buffers, model }: SceneDrawing, accent: stri
 
   const size = bounds.getSize(new T.Vector3());
   const center = bounds.getCenter(new T.Vector3());
-  const levels = [...model.elevations].sort(([a, y], [b, z]) => y - z || a - b);
+  const levels = [...model.elevations].toSorted(([a, y], [b, z]) => y - z || a - b);
   const gap = Math.max(size.y / Math.max(1, levels.length), 0.55 * Math.max(size.x, size.z));
   const offsets = new Map(levels.map(([id], index) => [id, index * gap]));
   const spaces: T.Mesh[] = [];
